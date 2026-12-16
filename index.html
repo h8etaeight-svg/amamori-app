@@ -96,7 +96,19 @@
   .page-controls-btns {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
+    align-items: center;
+  }
+  .chk-hide-empty {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #1e293b;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    user-select: none;
   }
   .btn-bulk {
     background: #38bdf8;
@@ -140,13 +152,13 @@
     font-family: inherit;
   }
 
-  /* A4用紙共通（確実に1ページに収まる比率 210mm x 297mm） */
+  /* A4用紙共通（上部に十分な余白を確保し上切れを完全に防止） */
   .a4-page {
     width: 210mm;
     height: 297mm;
-    background: #fff;
+    background: #ffffff;
     box-shadow: 0 4px 14px rgba(0,0,0,0.12);
-    padding: 14mm 16mm 11mm 16mm;
+    padding: 18mm 16mm 12mm 16mm;
     position: relative;
     display: flex;
     flex-direction: column;
@@ -163,7 +175,7 @@
   /* ================= 1枚目：表紙 ================= */
   .cover-top-client {
     width: 78%;
-    margin: 10mm auto 0 auto;
+    margin: 6mm auto 0 auto;
     border-bottom: 1.5px solid #475569;
     display: flex;
     align-items: flex-end;
@@ -175,7 +187,7 @@
     outline: none;
     font-size: 18pt;
     font-weight: bold;
-    width: 82%;
+    flex: 1;
     text-align: center;
     font-family: inherit;
     background: transparent;
@@ -187,13 +199,14 @@
     font-family: inherit;
     background: transparent;
     cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
-  /* 中央エリア：日本列島 ＋ タイトル ＋ 右下に「物件名・現場名など」 */
   .cover-middle-area {
     position: relative;
     width: 100%;
-    height: 70mm;
+    height: 68mm;
     margin-top: 2mm;
     display: flex;
     align-items: center;
@@ -204,15 +217,15 @@
     top: 1mm;
     left: 50%;
     transform: translateX(-50%);
-    width: 62mm;
-    height: 62mm;
+    width: 60mm;
+    height: 60mm;
     z-index: 1;
     pointer-events: none;
   }
   .cover-title-text {
     position: relative;
     z-index: 5;
-    margin-top: -6mm;
+    margin-top: -5mm;
     font-size: 21pt;
     font-weight: bold;
     color: #38bdf8;
@@ -239,11 +252,10 @@
     font-family: inherit;
   }
 
-  /* 外観写真枠 */
   .cover-photo-frame {
     width: 114mm;
-    height: 74mm;
-    margin: -2mm auto 0 auto;
+    height: 72mm;
+    margin: -1mm auto 0 auto;
     border: 2.5px solid #111;
     background: #f8fafc;
     position: relative;
@@ -278,10 +290,9 @@
     z-index: 10;
   }
 
-  /* 写真の下の住所入力欄 */
   .cover-address-wrap {
     width: 114mm;
-    margin: 5mm auto 2mm auto;
+    margin: 4mm auto 2mm auto;
     border-bottom: 2px solid #111;
     padding-bottom: 1.5mm;
   }
@@ -296,24 +307,28 @@
     font-family: inherit;
   }
 
-  /* 下部会社情報（中央揃え） */
+  /* 下部会社情報（完全中央揃え） */
   .cover-footer-company {
-    width: 130mm;
-    margin: 3mm auto 2mm auto;
+    width: 100%;
+    margin: 3mm auto 1mm auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     text-align: center;
     line-height: 1.55;
   }
-  .comp-sub { color: #0284c7; font-size: 9pt; font-weight: bold; text-align: center; }
-  .comp-name { font-size: 13pt; font-weight: bold; letter-spacing: 0.08em; text-align: center; }
-  .comp-detail { font-size: 8.5pt; color: #1e293b; text-align: center; }
   .comp-editable {
+    display: block;
+    width: 100%;
     border: none;
     outline: none;
     background: transparent;
     font-family: inherit;
-    width: 100%;
-    text-align: center;
+    text-align: center !important;
   }
+  .comp-sub { color: #0284c7; font-size: 9pt; font-weight: bold; }
+  .comp-name { font-size: 13pt; font-weight: bold; letter-spacing: 0.08em; color: #111; }
+  .comp-detail { font-size: 8.5pt; color: #1e293b; }
 
   /* ================= P1 目次 ================= */
   .toc-box {
@@ -322,7 +337,7 @@
     flex-direction: column;
     justify-content: flex-start;
     align-items: center;
-    padding-top: 22mm;
+    padding-top: 16mm;
   }
   .toc-title {
     font-size: 21pt;
@@ -330,7 +345,7 @@
     letter-spacing: 0.5em;
     border-bottom: 2px solid #38bdf8;
     padding-bottom: 3mm;
-    margin-bottom: 18mm;
+    margin-bottom: 16mm;
   }
   .toc-list {
     width: 140mm;
@@ -359,18 +374,19 @@
   .overview-table {
     width: 100%;
     border-collapse: collapse;
-    margin-bottom: 8mm;
+    margin-bottom: 7mm;
     font-size: 10pt;
   }
   .overview-table th, .overview-table td {
     border: 1px solid #64748b;
-    padding: 2.8mm 3.5mm;
+    padding: 2.6mm 3.5mm;
     text-align: left;
   }
   .overview-table th {
     background: #f0f9ff;
-    width: 32%;
+    width: 30%;
     font-weight: bold;
+    white-space: nowrap;
   }
   .overview-input {
     width: 100%;
@@ -382,14 +398,27 @@
   }
   .overview-flex {
     display: flex;
-    gap: 6px;
+    gap: 8px;
     align-items: center;
+    width: 100%;
+  }
+  .overview-flex .overview-input {
+    flex: 1;
+    min-width: 0;
   }
   .overview-flex select {
     border: none;
     font-size: 10pt;
     font-family: inherit;
     background: transparent;
+    white-space: nowrap;
+    flex-shrink: 0;
+    width: auto;
+  }
+  .honorific-fixed {
+    white-space: nowrap;
+    flex-shrink: 0;
+    display: inline-block;
   }
 
   .method-card {
@@ -413,6 +442,7 @@
     font-size: 8.5pt;
     padding: 1mm 2.5mm;
     border-radius: 4px;
+    white-space: nowrap;
   }
   .method-text {
     font-size: 9pt;
@@ -449,7 +479,7 @@
 
   /* ================= P4 調査結果・見解書 ================= */
   .result-block {
-    margin-bottom: 4.5mm;
+    margin-bottom: 4mm;
   }
   .result-label {
     font-size: 10.5pt;
@@ -473,28 +503,32 @@
 
   /* ================= P5以降 写真ページ ================= */
   .photo-page-header {
-    margin-bottom: 3.5mm;
+    margin-bottom: 3mm;
   }
   .photo-page-title-input {
     width: 100%;
     border: none;
     border-bottom: 2px solid #38bdf8;
     outline: none;
-    font-size: 16pt;
+    font-size: 15.5pt;
     font-weight: bold;
     color: #0f172a;
     padding-bottom: 1.5mm;
-    margin-bottom: 2mm;
+    margin-bottom: 1.5mm;
     font-family: inherit;
   }
+  /* 説明文が途中で切れないよう自動折り返しテキストエリア化 */
   .photo-page-desc-input {
     width: 100%;
     border: none;
     outline: none;
-    font-size: 10pt;
+    font-size: 9.5pt;
     color: #334155;
     font-family: inherit;
     line-height: 1.45;
+    resize: none;
+    background: transparent;
+    overflow: hidden;
   }
   .photo-grid-6 {
     display: grid;
@@ -503,14 +537,14 @@
     gap: 4mm 5mm;
     flex: 1;
     min-height: 0;
-    padding: 1mm 2mm;
+    padding: 1mm 1mm;
   }
   .photo-cell {
     border: 1px solid #111;
     display: flex;
     flex-direction: column;
     position: relative;
-    background: #fff;
+    background: #ffffff;
     min-height: 0;
   }
   .photo-cell-top {
@@ -541,6 +575,7 @@
     font-size: 10.5pt;
     font-weight: bold;
     background: var(--cell-head);
+    white-space: nowrap;
   }
   .photo-cell-body {
     flex: 1;
@@ -551,20 +586,18 @@
     overflow: hidden;
     cursor: pointer;
     min-height: 0;
-    background: #fff;
+    background: #ffffff;
   }
   .photo-cell-body img {
     width: 100%;
     height: 100%;
     object-fit: cover;
   }
-  .empty-cross {
+  /* 画面上の未入力枠（対角線SVGで真っ黒になるバグを防止） */
+  .empty-cross-svg {
     width: 100%;
     height: 100%;
-    position: relative;
-    background:
-      linear-gradient(to top right, transparent calc(50% - 0.6px), #334155 50%, transparent calc(50% + 0.6px)),
-      linear-gradient(to bottom right, transparent calc(50% - 0.6px), #334155 50%, transparent calc(50% + 0.6px));
+    display: block;
   }
   .empty-cross-hint {
     position: absolute;
@@ -572,7 +605,7 @@
     right: 6px;
     font-size: 8.5pt;
     color: #475569;
-    background: rgba(255,255,255,0.9);
+    background: rgba(255,255,255,0.92);
     padding: 1px 5px;
     border-radius: 3px;
   }
@@ -613,6 +646,9 @@
     .page-unit { width: 210mm; page-break-after: always; break-after: page; }
     .page-unit:last-child { page-break-after: auto; break-after: auto; }
     .a4-page { box-shadow: none; margin: 0; }
+    .hide-empty-on-export .photo-cell.is-empty {
+      visibility: hidden !important;
+    }
   }
 
   /* PDFキャプチャ専用クラス */
@@ -621,6 +657,9 @@
   .pdf-capture-mode .empty-cross-hint,
   .pdf-capture-mode .cover-photo-guide {
     display: none !important;
+  }
+  .pdf-capture-mode .hide-empty-on-export .photo-cell.is-empty {
+    visibility: hidden !important;
   }
   .pdf-capture-mode input::placeholder,
   .pdf-capture-mode textarea::placeholder {
@@ -676,7 +715,7 @@
 
   const circledNums = ["①", "②", "③", "④", "⑤", "⑥"];
 
-  // 日本列島シルエット画像（Canvas/PDF変換でも絶対に消えないData URI）
+  // 日本列島シルエット画像
   const japanMapDataUri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`
     <svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 220 220">
       <g fill="#fde68a" stroke="#f59e0b" stroke-width="4" stroke-linejoin="round">
@@ -688,7 +727,16 @@
     </svg>
   `);
 
-  // ガス検知調査の図解画像（PDFでも確実に描画されるData URI）
+  // 未入力枠の対角線画像（白背景＋細いグレー対角線：真っ黒にならない）
+  const emptyCrossDataUri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300" preserveAspectRatio="none">
+      <rect x="0" y="0" width="400" height="300" fill="#ffffff" />
+      <line x1="0" y1="0" x2="400" y2="300" stroke="#94a3b8" stroke-width="1.5" />
+      <line x1="400" y1="0" x2="0" y2="300" stroke="#94a3b8" stroke-width="1.5" />
+    </svg>
+  `);
+
+  // ガス検知調査の図解画像
   const gasDiagramDataUri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`
     <svg xmlns="http://www.w3.org/2000/svg" width="240" height="165" viewBox="0 0 240 165">
       <rect x="0" y="0" width="240" height="165" fill="#f8fafc" />
@@ -718,6 +766,7 @@
       id: "page_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
       title: title,
       desc: desc,
+      hideEmptySlots: true, // 写真が入っていない枠をPDF/印刷時に自動で消す設定（初期ON）
       slots: Array.from({ length: 6 }, () => ({
         title: sTitle,
         imageUrl: ""
@@ -1175,10 +1224,13 @@
       const unit = document.createElement("div");
       unit.className = "page-unit";
 
+      const hideEmpty = page.hideEmptySlots !== false;
+
       let cellsHtml = "";
       page.slots.forEach((slot, sIdx) => {
+        const isEmpty = !slot.imageUrl;
         cellsHtml += `
-          <div class="photo-cell">
+          <div class="photo-cell ${isEmpty ? "is-empty" : ""}">
             <div class="photo-cell-top">
               <input type="text" class="photo-cell-title" value="${escapeHtml(slot.title)}" placeholder="項目名を入力" oninput="updateSlotTitle(${pIdx}, ${sIdx}, this.value)">
               <div class="photo-cell-num">${circledNums[sIdx]}</div>
@@ -1192,7 +1244,8 @@
                      <button class="slot-btn" title="別の写真に差し替え" onclick="replaceSlotPhoto(event, ${pIdx}, ${sIdx})">差替</button>
                      <button class="slot-btn slot-btn-del" title="この写真を削除" onclick="removeSlotPhoto(event, ${pIdx}, ${sIdx})">× 削除</button>
                    </div>`
-                : `<div class="empty-cross"><span class="empty-cross-hint">クリックで1枚挿入</span></div>`
+                : `<img class="empty-cross-svg" src="${emptyCrossDataUri}" alt="未登録枠">
+                   <span class="empty-cross-hint">クリックで1枚挿入</span>`
               }
             </div>
           </div>
@@ -1201,16 +1254,20 @@
 
       unit.innerHTML = `
         <div class="page-controls">
-          <span>📄 P${pageNum}：${escapeHtml(page.title || "写真ページ")}（6枚構成）</span>
+          <span>📄 P${pageNum}：${escapeHtml(page.title || "写真ページ")}</span>
           <div class="page-controls-btns">
-            <button class="btn-bulk" onclick="triggerBulkUpload(${pIdx})">📷 フォルダから1〜6枚を一括自動投入</button>
-            <button class="btn-del-page" onclick="deletePhotoPage(${pIdx})">🗑️ このページを削除</button>
+            <label class="chk-hide-empty" title="チェックを入れると、写真が入っていない枠はPDF保存・印刷時に自動で消えます">
+              <input type="checkbox" ${hideEmpty ? "checked" : ""} onchange="toggleHideEmptySlots(${pIdx}, this.checked)">
+              空枠をPDF/印刷時に消す
+            </label>
+            <button class="btn-bulk" onclick="triggerBulkUpload(${pIdx})">📷 フォルダから1〜6枚一括投入</button>
+            <button class="btn-del-page" onclick="deletePhotoPage(${pIdx})">🗑️ ページ削除</button>
           </div>
         </div>
-        <div class="a4-page">
+        <div class="a4-page ${hideEmpty ? "hide-empty-on-export" : ""}">
           <div class="photo-page-header">
             <input type="text" class="photo-page-title-input" value="${escapeHtml(page.title)}" placeholder="ページタイトル（例：養生状況）" oninput="updatePageTitle(${pIdx}, this.value)">
-            <input type="text" class="photo-page-desc-input" value="${escapeHtml(page.desc)}" placeholder="説明文を入力" oninput="reportData.photoPages[${pIdx}].desc = this.value">
+            <textarea class="photo-page-desc-input" rows="2" placeholder="説明文を入力" oninput="reportData.photoPages[${pIdx}].desc = this.value">${escapeHtml(page.desc)}</textarea>
           </div>
 
           <div class="photo-grid-6">
@@ -1222,6 +1279,11 @@
       `;
       container.appendChild(unit);
     });
+  };
+
+  window.toggleHideEmptySlots = (pIdx, checked) => {
+    reportData.photoPages[pIdx].hideEmptySlots = checked;
+    renderAll();
   };
 
   window.syncCoverAddress = (val) => {
@@ -1462,7 +1524,7 @@
   };
 
   // =========================================================================
-  // 1ページずつ確実にA4サイズへ収める高精度PDF直接出力（ページ切れゼロ）
+  // 高精度A4 PDF直接出力（会社名中央揃え・御中横書き・空枠自動非表示を完全反映）
   // =========================================================================
   window.downloadDirectPDF = async () => {
     const client = reportData.clientName.trim() || "お客様";
@@ -1484,7 +1546,6 @@
       for (let i = 0; i < pages.length; i++) {
         setStatus(`⏳ PDF生成中... (${i + 1} / ${pages.length} ページ目処理中)`);
 
-        // 画面スクロール位置の影響を受けないよう専用ステージにクローンして撮影
         const stage = document.createElement("div");
         stage.style.position = "fixed";
         stage.style.left = "-10000px";
@@ -1500,32 +1561,57 @@
         clone.style.width = "210mm";
         clone.style.height = "297mm";
 
-        // input・textarea・select の値を確実なテキストとして描画させる
-        const origInputs = pages[i].querySelectorAll("input");
-        const cloneInputs = clone.querySelectorAll("input");
+        // 1) input要素を正確な配置・中央揃えのテキストdivへ変換（会社名のズレや上切れを完全防止）
+        const origInputs = pages[i].querySelectorAll("input:not([type='checkbox'])");
+        const cloneInputs = clone.querySelectorAll("input:not([type='checkbox'])");
         origInputs.forEach((inp, idx) => {
-          cloneInputs[idx].value = inp.value;
-          cloneInputs[idx].setAttribute("value", inp.value);
+          const cs = window.getComputedStyle(inp);
+          const div = document.createElement("div");
+          div.textContent = inp.value;
+          div.style.fontSize = cs.fontSize;
+          div.style.fontWeight = cs.fontWeight;
+          div.style.color = cs.color;
+          div.style.fontFamily = cs.fontFamily;
+          div.style.letterSpacing = cs.letterSpacing;
+          div.style.lineHeight = cs.lineHeight;
+          div.style.padding = cs.padding;
+          div.style.width = "100%";
+          div.style.minHeight = cs.height;
+          if (inp.classList.contains("comp-editable")) {
+            div.style.textAlign = "center";
+          } else {
+            div.style.textAlign = cs.textAlign;
+          }
+          cloneInputs[idx].replaceWith(div);
         });
 
+        // 2) textarea要素を折り返し付きdivへ変換
         const origTextareas = pages[i].querySelectorAll("textarea");
         const cloneTextareas = clone.querySelectorAll("textarea");
         origTextareas.forEach((ta, idx) => {
+          const cs = window.getComputedStyle(ta);
           const div = document.createElement("div");
           div.textContent = ta.value;
-          div.style.cssText = window.getComputedStyle(ta).cssText;
+          div.style.cssText = cs.cssText;
           div.style.whiteSpace = "pre-wrap";
-          div.style.overflow = "hidden";
+          div.style.wordBreak = "break-word";
+          div.style.overflow = "visible";
           cloneTextareas[idx].replaceWith(div);
         });
 
+        // 3) select要素（「御中 / 様」）を横書き固定spanへ変換（縦書き防止）
         const origSelects = pages[i].querySelectorAll("select");
         const cloneSelects = clone.querySelectorAll("select");
         origSelects.forEach((sel, idx) => {
+          const cs = window.getComputedStyle(sel);
           const span = document.createElement("span");
           span.textContent = sel.value;
-          span.style.fontSize = window.getComputedStyle(sel).fontSize;
-          span.style.fontFamily = window.getComputedStyle(sel).fontFamily;
+          span.style.fontSize = cs.fontSize;
+          span.style.fontFamily = cs.fontFamily;
+          span.style.color = cs.color;
+          span.style.whiteSpace = "nowrap";
+          span.style.flexShrink = "0";
+          span.style.display = "inline-block";
           cloneSelects[idx].replaceWith(span);
         });
 
@@ -1547,7 +1633,6 @@
         if (i > 0) {
           pdf.addPage("a4", "portrait");
         }
-        // A4ぴったり（210mm × 297mm）に貼り付け（途中で切れることが絶対にありません）
         pdf.addImage(imgData, "JPEG", 0, 0, 210, 297);
       }
 
