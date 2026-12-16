@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>雨漏調査診断報告書 - 株式会社 日本雨漏調査隊</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
   :root {
     --sky: #38bdf8;
@@ -52,6 +53,7 @@
   .toolbar select { background: #fff; color: #0f172a; max-width: 220px; }
   .btn-save { background: #10b981; color: #fff; }
   .btn-add-page { background: #0284c7; color: #fff; }
+  .btn-ai { background: linear-gradient(135deg, #8b5cf6, #ec4899); color: #fff; }
   .btn-pdf { background: #f59e0b; color: #fff; }
   .btn-print { background: #6366f1; color: #fff; }
   .btn-del-case { background: #ef4444; color: #fff; }
@@ -117,24 +119,39 @@
     cursor: pointer;
   }
 
-  /* A4用紙共通 */
+  /* AI所見生成アシストパネル */
+  .ai-assist-panel {
+    background: #f5f3ff;
+    border: 1.5px solid #c4b5fd;
+    border-top: none;
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .ai-assist-input {
+    flex: 1;
+    min-width: 220px;
+    padding: 7px 10px;
+    border: 1px solid #a78bfa;
+    border-radius: 5px;
+    font-size: 13px;
+    font-family: inherit;
+  }
+
+  /* A4用紙共通（確実に1ページに収まる比率 210mm x 297mm） */
   .a4-page {
     width: 210mm;
-    height: 296.5mm;
+    height: 297mm;
     background: #fff;
     box-shadow: 0 4px 14px rgba(0,0,0,0.12);
-    padding: 15mm 16mm 11mm 16mm;
+    padding: 14mm 16mm 11mm 16mm;
     position: relative;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    page-break-after: always;
-    break-after: page;
     overflow: hidden;
-  }
-  .page-unit:last-child .a4-page {
-    page-break-after: auto;
-    break-after: auto;
   }
   .page-footer {
     text-align: center;
@@ -146,7 +163,7 @@
   /* ================= 1枚目：表紙 ================= */
   .cover-top-client {
     width: 78%;
-    margin: 12mm auto 0 auto;
+    margin: 10mm auto 0 auto;
     border-bottom: 1.5px solid #475569;
     display: flex;
     align-items: flex-end;
@@ -171,21 +188,43 @@
     background: transparent;
     cursor: pointer;
   }
+
+  /* 中央エリア：日本列島 ＋ タイトル ＋ 右下に「物件名・現場名など」 */
   .cover-middle-area {
     position: relative;
     width: 100%;
-    height: 74mm;
+    height: 70mm;
     margin-top: 2mm;
     display: flex;
     align-items: center;
     justify-content: center;
   }
-  .cover-right-input-wrap {
+  .japan-map-img {
     position: absolute;
-    top: 3mm;
-    right: 12mm;
-    width: 54mm;
-    border-bottom: 2.5px solid #111;
+    top: 1mm;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 62mm;
+    height: 62mm;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .cover-title-text {
+    position: relative;
+    z-index: 5;
+    margin-top: -6mm;
+    font-size: 21pt;
+    font-weight: bold;
+    color: #38bdf8;
+    letter-spacing: 0.18em;
+    text-shadow: 0 0 4px #fff, 0 0 4px #fff;
+  }
+  .cover-right-bottom-wrap {
+    position: absolute;
+    bottom: 2mm;
+    right: 14mm;
+    width: 64mm;
+    border-bottom: 2px solid #111;
     padding-bottom: 1mm;
     z-index: 10;
   }
@@ -193,36 +232,18 @@
     width: 100%;
     border: none;
     outline: none;
-    font-size: 13pt;
+    font-size: 12.5pt;
     font-weight: bold;
     text-align: center;
     background: transparent;
     font-family: inherit;
   }
-  .japan-map-bg {
-    position: absolute;
-    top: 1mm;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 64mm;
-    height: 64mm;
-    z-index: 1;
-    pointer-events: none;
-  }
-  .cover-title-text {
-    position: relative;
-    z-index: 5;
-    margin-top: -5mm;
-    font-size: 21pt;
-    font-weight: bold;
-    color: #38bdf8;
-    letter-spacing: 0.18em;
-    text-shadow: 0 0 4px #fff, 0 0 4px #fff;
-  }
+
+  /* 外観写真枠 */
   .cover-photo-frame {
-    width: 112mm;
-    height: 78mm;
-    margin: 0 auto;
+    width: 114mm;
+    height: 74mm;
+    margin: -2mm auto 0 auto;
     border: 2.5px solid #111;
     background: #f8fafc;
     position: relative;
@@ -256,21 +277,42 @@
     cursor: pointer;
     z-index: 10;
   }
-  .cover-footer-company {
-    width: 112mm;
-    margin: 4mm auto;
-    text-align: left;
-    line-height: 1.5;
+
+  /* 写真の下の住所入力欄 */
+  .cover-address-wrap {
+    width: 114mm;
+    margin: 5mm auto 2mm auto;
+    border-bottom: 2px solid #111;
+    padding-bottom: 1.5mm;
   }
-  .comp-sub { color: #0284c7; font-size: 8.5pt; font-weight: bold; }
-  .comp-name { font-size: 12.5pt; font-weight: bold; letter-spacing: 0.05em; }
-  .comp-detail { font-size: 8.5pt; color: #1e293b; }
+  .cover-address-input {
+    width: 100%;
+    border: none;
+    outline: none;
+    font-size: 12pt;
+    font-weight: bold;
+    text-align: center;
+    background: transparent;
+    font-family: inherit;
+  }
+
+  /* 下部会社情報（中央揃え） */
+  .cover-footer-company {
+    width: 130mm;
+    margin: 3mm auto 2mm auto;
+    text-align: center;
+    line-height: 1.55;
+  }
+  .comp-sub { color: #0284c7; font-size: 9pt; font-weight: bold; text-align: center; }
+  .comp-name { font-size: 13pt; font-weight: bold; letter-spacing: 0.08em; text-align: center; }
+  .comp-detail { font-size: 8.5pt; color: #1e293b; text-align: center; }
   .comp-editable {
     border: none;
     outline: none;
     background: transparent;
     font-family: inherit;
     width: 100%;
+    text-align: center;
   }
 
   /* ================= P1 目次 ================= */
@@ -278,30 +320,33 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: flex-start;
     align-items: center;
+    padding-top: 22mm;
   }
   .toc-title {
-    font-size: 20pt;
+    font-size: 21pt;
     font-weight: bold;
-    letter-spacing: 0.4em;
+    letter-spacing: 0.5em;
     border-bottom: 2px solid #38bdf8;
     padding-bottom: 3mm;
     margin-bottom: 18mm;
   }
   .toc-list {
-    width: 135mm;
+    width: 140mm;
     list-style: none;
-    font-size: 13pt;
-    line-height: 2.8;
+    font-size: 13.5pt;
+    letter-spacing: 0.12em;
+    line-height: 3.1;
   }
   .toc-list li {
     display: flex;
     justify-content: space-between;
     border-bottom: 1px dotted #94a3b8;
+    padding: 0 2mm;
   }
 
-  /* ================= P2 建物・調査概要 ================= */
+  /* ================= P2・P3 概要・工法 ================= */
   .sec-heading {
     font-size: 13pt;
     font-weight: bold;
@@ -347,7 +392,6 @@
     background: transparent;
   }
 
-  /* ================= P3 調査工法説明 ================= */
   .method-card {
     border: 1.5px solid #38bdf8;
     border-radius: 6px;
@@ -390,7 +434,6 @@
     text-align: center;
     padding: 1.8mm 0;
     border-radius: 999px;
-    text-shadow: 0 1px 2px rgba(0,0,0,0.3);
   }
   .merit-list {
     font-size: 8.5pt;
@@ -428,7 +471,7 @@
     outline: none;
   }
 
-  /* ================= P5以降 写真ページ（6枚構成・文言大きめ＆写真枠少し小さめ） ================= */
+  /* ================= P5以降 写真ページ ================= */
   .photo-page-header {
     margin-bottom: 3.5mm;
   }
@@ -453,8 +496,6 @@
     font-family: inherit;
     line-height: 1.45;
   }
-
-  /* 2列×3段グリッド（写真欄を少し小さく、文言欄を大きく） */
   .photo-grid-6 {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -472,7 +513,6 @@
     background: #fff;
     min-height: 0;
   }
-  /* 文言（タイトル）部分を大きく見やすく */
   .photo-cell-top {
     display: flex;
     height: 9mm;
@@ -502,7 +542,6 @@
     font-weight: bold;
     background: var(--cell-head);
   }
-  /* 写真枠エリア（高さが少しコンパクトになりバランス向上） */
   .photo-cell-body {
     flex: 1;
     position: relative;
@@ -537,8 +576,6 @@
     padding: 1px 5px;
     border-radius: 3px;
   }
-
-  /* 入った写真の編集・移動・削除ミニバー */
   .slot-action-bar {
     position: absolute;
     top: 3px;
@@ -567,18 +604,27 @@
 
   /* 印刷・PDF出力時 */
   @media print {
+    @page { size: A4 portrait; margin: 0; }
     body { background: #fff; padding: 0; }
-    .toolbar, .status-bar, .page-controls, .cover-photo-del, .slot-action-bar, .empty-cross-hint {
+    .toolbar, .status-bar, .page-controls, .ai-assist-panel, .cover-photo-del, .slot-action-bar, .empty-cross-hint, .cover-photo-guide {
       display: none !important;
     }
     .pages-wrapper { padding: 0; gap: 0; }
-    .page-unit { width: 210mm; }
+    .page-unit { width: 210mm; page-break-after: always; break-after: page; }
+    .page-unit:last-child { page-break-after: auto; break-after: auto; }
     .a4-page { box-shadow: none; margin: 0; }
   }
-  .pdf-exporting .cover-photo-del,
-  .pdf-exporting .slot-action-bar,
-  .pdf-exporting .empty-cross-hint {
+
+  /* PDFキャプチャ専用クラス */
+  .pdf-capture-mode .cover-photo-del,
+  .pdf-capture-mode .slot-action-bar,
+  .pdf-capture-mode .empty-cross-hint,
+  .pdf-capture-mode .cover-photo-guide {
     display: none !important;
+  }
+  .pdf-capture-mode input::placeholder,
+  .pdf-capture-mode textarea::placeholder {
+    color: transparent !important;
   }
 </style>
 </head>
@@ -591,6 +637,7 @@
       <option value="">＋ 新規報告書を作成</option>
     </select>
     <button class="btn-save" onclick="saveCurrentCase()">☁️ クラウド保存・共有</button>
+    <button class="btn-ai" onclick="generateAIFindings()">✨ AI所見・見解を自動作成</button>
     <button class="btn-add-page" onclick="addPhotoPage()">＋ 写真ページ追加</button>
   </div>
   <div class="toolbar-group">
@@ -599,7 +646,7 @@
     <button class="btn-del-case" onclick="deleteCurrentCase()">🗑️ 案件削除</button>
   </div>
 </div>
-<div class="status-bar" id="statusBar">クラウド接続中... 社員全員と案件を共有できます</div>
+<div class="status-bar" id="statusBar">クラウド接続中... 物件情報を入力して「✨ AI所見・見解を自動作成」を押すと自動記載されます</div>
 
 <!-- 報告書全体 -->
 <div class="pages-wrapper" id="report-document"></div>
@@ -629,6 +676,37 @@
 
   const circledNums = ["①", "②", "③", "④", "⑤", "⑥"];
 
+  // 日本列島シルエット画像（Canvas/PDF変換でも絶対に消えないData URI）
+  const japanMapDataUri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 220 220">
+      <g fill="#fde68a" stroke="#f59e0b" stroke-width="4" stroke-linejoin="round">
+        <polygon points="148,18 175,26 168,50 142,44" />
+        <polygon points="134,58 148,66 144,106 122,132 72,142 66,128 106,114 122,86" />
+        <polygon points="78,148 98,145 95,158 76,160" />
+        <polygon points="52,146 68,146 65,178 48,176" />
+      </g>
+    </svg>
+  `);
+
+  // ガス検知調査の図解画像（PDFでも確実に描画されるData URI）
+  const gasDiagramDataUri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="240" height="165" viewBox="0 0 240 165">
+      <rect x="0" y="0" width="240" height="165" fill="#f8fafc" />
+      <rect x="10" y="10" width="220" height="35" fill="#e2e8f0" />
+      <rect x="25" y="45" width="190" height="105" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+      <text x="180" y="32" font-family="sans-serif" font-size="11" font-weight="bold" fill="#0f172a">屋外</text>
+      <text x="175" y="68" font-family="sans-serif" font-size="11" font-weight="bold" fill="#0f172a">室内</text>
+      <rect x="45" y="95" width="24" height="45" rx="6" fill="#94a3b8" stroke="#334155" />
+      <rect x="52" y="88" width="10" height="7" fill="#ef4444" />
+      <path d="M57,88 Q90,70 125,52" fill="none" stroke="#0284c7" stroke-width="2.5" />
+      <path d="M110,45 Q125,65 140,45 Z" fill="#bae6fd" stroke="#0284c7" />
+      <path d="M125,45 L115,25 M125,45 L145,25" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="2,2" />
+      <rect x="102" y="12" width="22" height="8" rx="2" fill="#1e293b" />
+      <rect x="138" y="12" width="22" height="8" rx="2" fill="#1e293b" />
+      <text x="28" y="78" font-family="sans-serif" font-size="8.5" fill="#334155">密閉状態にしガスを注入</text>
+    </svg>
+  `);
+
   let currentCaseId = "";
   let reportData = createDefaultData();
   let targetPageIdx = 0;
@@ -651,21 +729,19 @@
     const today = new Date();
     const dateStr = `${today.getFullYear()}/${today.getMonth() + 1}/${today.getDate()}`;
     return {
-      // 表紙
       clientName: "",
       honorific: "御中",
       rightHeaderNote: "",
       coverPhoto: "",
+      coverAddress: "",
       companySub: "House Rescue",
       companyName: "株式会社 日本雨漏調査隊",
       companyTelFax: "TEL / 06-6957-8888 FAX / 06-6957-8000",
       companyUrl: "http://house-rescue.net",
       companyEmail: "e-mail : info@house-rescue.net",
 
-      // 固定ページの表示有無（削除可能）
       showMethodPage: true,
 
-      // P2 建物・調査概要
       ownerName: "",
       ownerHonorific: "御中",
       requesterName: "",
@@ -681,14 +757,14 @@
       surveyEngineer: "",
       surveyMethod: "散水による漏水再現法・特許工法 レインボービューシステム・ガス検知調査",
 
-      // P4 調査結果・見解書
-      resultSummary: "今回の調査により、〇箇所の原因箇所を特定に至りました。\n【調査結果】上記〇箇所を特定致しました。",
-      opinionText: "【見解書】\nこの原因箇所では、雨水の浸入が継続することで下地材の腐食や室内側への二次被害が発生する危険性があります。",
-      causeText: "外壁クラック・シーリング劣化および防水層取り合い部からの雨水浸入",
-      proposalText: "・内部からの止水材注入\n・外部からの止水材の流し込み工事\n・横引き配管廻りの防水層補修",
-      conclusionText: "上記補修工事を実施することで、雨漏りの再発を防止できるものと判断致します。",
+      aiMemoKeywords: "",
 
-      // P5以降 写真ページ群（雛形PDFの標準構成）
+      resultSummary: "",
+      opinionText: "",
+      causeText: "",
+      proposalText: "",
+      conclusionText: "",
+
       photoPages: [
         createEmptyPhotoPage("養生状況", "調査液および散水による周辺への飛散・汚損を防止するため、対象箇所周辺および室内側の養生を実施いたしました。", "養生状況"),
         createEmptyPhotoPage("ガス圧送検証", "室内側（漏水被害箇所）を密閉状態にし、専用トレーサーガスを圧送・注入している状況です。", "ガス圧送検証"),
@@ -741,12 +817,88 @@
     return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
+  // AI 所見・見解 自動生成
+  window.generateAIFindings = () => {
+    const propName = reportData.rightHeaderNote || reportData.buildingTarget || "対象建物";
+    const usage = reportData.buildingUsage || "建物";
+    const scale = reportData.buildingScale.replace(" 階建 / 構造：", "").trim() || "対象構造";
+    const targetArea = reportData.surveyTarget || reportData.buildingTarget || "漏水被害箇所およびその上部・外壁周辺";
+    const method = reportData.surveyMethod || "散水調査・レインボービューシステム・ガス検知調査";
+    const memo = reportData.aiMemoKeywords.trim();
+
+    const causeTitles = [];
+    const leakTitles = [];
+    reportData.photoPages.forEach(page => {
+      page.slots.forEach(slot => {
+        if (slot.imageUrl || (slot.title && slot.title !== page.title)) {
+          if (page.title.includes("原因") && slot.title && slot.title !== "原因箇所：") {
+            causeTitles.push(slot.title.replace(/^原因箇所：?/, "").trim());
+          }
+          if (page.title.includes("漏水") && slot.title && slot.title !== "漏水箇所：") {
+            leakTitles.push(slot.title.replace(/^漏水箇所：?/, "").trim());
+          }
+        }
+      });
+    });
+
+    const detectedCount = causeTitles.length > 0 ? `${causeTitles.length}箇所` : "複数箇所";
+    const causeDetailText = causeTitles.length > 0
+      ? `特に「${causeTitles.join("」「")}」において明確な浸入反応を確認致しました。`
+      : (memo ? `現地の調査状況（${memo}）において明確な浸入反応を確認致しました。` : "外壁取り合い部・シーリング劣化部および防水層端部において明確な浸入反応を確認致しました。");
+
+    const leakDetailText = leakTitles.length > 0
+      ? `室内側では「${leakTitles.join("」「")}」にて浸水・温度低下反応を確認しております。`
+      : `${targetArea}において雨水の浸入経路および滞留状況を確認しております。`;
+
+    reportData.resultSummary =
+      `【調査結果】\n` +
+      `${propName}（${usage}${scale !== "対象構造" ? "・" + scale : ""}）の${targetArea}を対象に、${method}による原因特定調査を実施致しました。\n` +
+      `今回の調査により、雨漏りの原因となっている浸入口を${detectedCount}特定致しました。${causeDetailText}`;
+
+    reportData.opinionText =
+      `【見解書】\n` +
+      `${leakDetailText}\n` +
+      `今回特定された原因箇所をこのまま放置した場合、降雨のたびに構造躯体内部へ雨水が浸入し続け、下地材の腐食・カビの発生・断熱材の劣化、さらには階下や隣接区画への二次被害（漏水範囲の拡大・電気設備の不具合等）が発生する高い危険性があります。早期の適切な止水・防水改修工事が必要と判断致します。`;
+
+    if (memo) {
+      reportData.causeText = `・${memo}\n・経年劣化に伴うシーリング材の破断・剥離および防水層・取り合い部の隙間からの雨水浸入`;
+    } else if (causeTitles.length > 0) {
+      reportData.causeText = causeTitles.map(t => `・${t} からの雨水浸入`).join("\n");
+    } else {
+      reportData.causeText = `・外壁クラック・サッシ廻りおよび笠木ジョイント部のシーリング経年劣化による破断\n・防水層立ち上がり端部および配管貫通部廻りの隙間からの雨水浸入`;
+    }
+
+    let proposals = [];
+    if (memo.includes("配管") || causeDetailText.includes("配管")) {
+      proposals.push("・横引き配管廻りおよび貫通部の防水層改修・止水処理工事");
+    }
+    if (memo.includes("外壁") || memo.includes("クラック") || memo.includes("サッシ")) {
+      proposals.push("・外壁クラック補修およびサッシ・目地シーリング打ち替え工事");
+    }
+    if (memo.includes("屋上") || memo.includes("バルコニー") || memo.includes("防水")) {
+      proposals.push("・屋上・バルコニー防水層の改修および端部シーリング処理工事");
+    }
+    if (proposals.length === 0) {
+      proposals = [
+        "・特定された原因箇所への内部からの止水材注入工事",
+        "・外部側からの止水材充填およびシーリング打ち替え工事",
+        "・取り合い部・配管廻り等の防水層部分補修工事"
+      ];
+    }
+    reportData.proposalText = proposals.join("\n");
+
+    reportData.conclusionText =
+      `今回の調査により雨漏りの浸入経路は明確に特定されております。上記ご提案の止水・防水補修工事を原因箇所に対してピンポイントで実施することで、不要な全面工事を抑えつつ、確実な雨漏りの解消および再発防止が可能であると結論付けます。`;
+
+    renderAll();
+    setStatus("✨ 物件情報・調査内容をもとに AI が「調査結果・見解書（P4）」を自動作成しました！");
+  };
+
   // 全体レンダリング
   window.renderAll = () => {
     const container = document.getElementById("report-document");
     container.innerHTML = "";
 
-    // ページ番号計算
     const pMethod = reportData.showMethodPage ? 2 : null;
     const pOverview = reportData.showMethodPage ? 3 : 2;
     const pResult = reportData.showMethodPage ? 4 : 3;
@@ -772,20 +924,11 @@
         </div>
 
         <div class="cover-middle-area">
-          <div class="cover-right-input-wrap">
+          <img class="japan-map-img" src="${japanMapDataUri}" alt="日本列島">
+          <div class="cover-title-text">雨漏調査診断報告書</div>
+          <div class="cover-right-bottom-wrap">
             <input type="text" class="cover-right-input" placeholder="物件名・現場名など" value="${escapeHtml(reportData.rightHeaderNote)}" oninput="reportData.rightHeaderNote = this.value">
           </div>
-
-          <svg class="japan-map-bg" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg">
-            <g fill="#fde68a" stroke="#f59e0b" stroke-width="3.5" stroke-linejoin="round">
-              <polygon points="148,18 175,26 168,50 142,44" />
-              <polygon points="134,58 148,66 144,106 122,132 72,142 66,128 106,114 122,86" />
-              <polygon points="78,148 98,145 95,158 76,160" />
-              <polygon points="52,146 68,146 65,178 48,176" />
-            </g>
-          </svg>
-
-          <div class="cover-title-text">雨漏調査診断報告書</div>
         </div>
 
         <div class="cover-photo-frame" onclick="triggerCoverPhoto()">
@@ -794,6 +937,10 @@
                <button class="cover-photo-del" onclick="removeCoverPhoto(event)">× 削除</button>`
             : `<div class="cover-photo-guide">写真（クリックして挿入）</div>`
           }
+        </div>
+
+        <div class="cover-address-wrap">
+          <input type="text" class="cover-address-input" placeholder="ここに住所を入力" value="${escapeHtml(reportData.coverAddress)}" oninput="syncCoverAddress(this.value)">
         </div>
 
         <div class="cover-footer-company">
@@ -818,10 +965,10 @@
         <div class="toc-box">
           <div class="toc-title">目 次</div>
           <ul class="toc-list">
-            ${reportData.showMethodPage ? `<li><span>調査工法</span><span>Ｐ.${pMethod}</span></li>` : ""}
-            <li><span>建物・調査概要</span><span>Ｐ.${pOverview}</span></li>
-            <li><span>調査結果・見解書</span><span>Ｐ.${pResult}</span></li>
-            <li><span>写真による詳細・調査状況</span><span>Ｐ.${pPhotoStart}～</span></li>
+            ${reportData.showMethodPage ? `<li><span>調 査 工 法</span><span>Ｐ.${pMethod}</span></li>` : ""}
+            <li><span>建 物 ・ 調 査 概 要</span><span>Ｐ.${pOverview}</span></li>
+            <li><span>調 査 結 果 ・ 見 解 書</span><span>Ｐ.${pResult}</span></li>
+            <li><span>写 真 に よ る 詳 細 ・ 調 査 状 況</span><span>Ｐ.${pPhotoStart}～</span></li>
           </ul>
         </div>
         <div class="page-footer">-P1 目次-</div>
@@ -829,7 +976,7 @@
     `;
     container.appendChild(tocUnit);
 
-    // 3. P2 調査工法説明（削除可能）
+    // 3. P2 調査工法説明
     if (reportData.showMethodPage) {
       const methodUnit = document.createElement("div");
       methodUnit.className = "page-unit";
@@ -877,24 +1024,7 @@
                 <div class="method-text" style="flex:1;">
                   ガス検知調査とは、室内（漏水被害箇所）を密閉状態にして人体に無害な専用ガスを圧送（注入）し、外部側で専用検知器を用いて漏洩箇所を特定する気体による高精度調査工法です。水では到達しにくい微細な隙間や複雑な経路も短時間で特定可能です。
                 </div>
-                <svg width="210" height="145" viewBox="0 0 240 165" style="border:1px solid #cbd5e1; border-radius:4px; background:#f8fafc;">
-                  <rect x="10" y="10" width="220" height="35" fill="#e2e8f0" />
-                  <rect x="25" y="45" width="190" height="105" fill="#fff" stroke="#64748b" stroke-width="2" />
-                  <text x="180" y="32" font-size="11" font-weight="bold" fill="#0f172a">屋外</text>
-                  <text x="175" y="68" font-size="11" font-weight="bold" fill="#0f172a">室内</text>
-                  <!-- ガスボンベ -->
-                  <rect x="45" y="95" width="24" height="45" rx="6" fill="#94a3b8" stroke="#334155" />
-                  <rect x="52" y="88" width="10" height="7" fill="#ef4444" />
-                  <!-- ホース -->
-                  <path d="M57,88 Q90,70 125,52" fill="none" stroke="#0284c7" stroke-width="2.5" />
-                  <!-- 密閉カップ -->
-                  <path d="M110,45 Q125,65 140,45 Z" fill="#bae6fd" stroke="#0284c7" />
-                  <!-- 漏洩経路と検知器 -->
-                  <path d="M125,45 L115,25 M125,45 L145,25" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="2,2" />
-                  <rect x="102" y="12" width="22" height="8" rx="2" fill="#1e293b" />
-                  <rect x="138" y="12" width="22" height="8" rx="2" fill="#1e293b" />
-                  <text x="28" y="78" font-size="8.5" fill="#334155">密閉状態にしガスを注入</text>
-                </svg>
+                <img src="${gasDiagramDataUri}" width="210" height="145" style="border:1px solid #cbd5e1; border-radius:4px;" alt="ガス検知調査図解">
               </div>
             </div>
           </div>
@@ -909,7 +1039,7 @@
     overviewUnit.className = "page-unit";
     overviewUnit.innerHTML = `
       <div class="page-controls">
-        <span>📄 P${pOverview}：建物・調査概要（クリックで直接入力）</span>
+        <span>📄 P${pOverview}：建物・調査概要</span>
       </div>
       <div class="a4-page">
         <div>
@@ -941,7 +1071,7 @@
             </tr>
             <tr>
               <th>3. 所在地</th>
-              <td><input type="text" class="overview-input" placeholder="物件所在地を入力" value="${escapeHtml(reportData.buildingAddress)}" oninput="reportData.buildingAddress = this.value"></td>
+              <td><input type="text" id="overviewAddressInput" class="overview-input" placeholder="物件所在地を入力" value="${escapeHtml(reportData.buildingAddress)}" oninput="reportData.buildingAddress = this.value"></td>
             </tr>
             <tr>
               <th>4. 建物規模</th>
@@ -995,7 +1125,15 @@
     resultUnit.className = "page-unit";
     resultUnit.innerHTML = `
       <div class="page-controls">
-        <span>📄 P${pResult}：調査結果・見解書（クリックで文章編集）</span>
+        <span>📄 P${pResult}：調査結果・見解書（AI自動記載＆直接編集）</span>
+        <div class="page-controls-btns">
+          <button class="btn-ai" onclick="generateAIFindings()">✨ AIで所見・見解を自動記載する</button>
+        </div>
+      </div>
+      <div class="ai-assist-panel">
+        <span style="font-size:12px; font-weight:bold; color:#5b21b6;">🤖 AI作成メモ（任意）：</span>
+        <input type="text" class="ai-assist-input" placeholder="例：3階バルコニー笠木シーリング破断、202号室天井から漏水" value="${escapeHtml(reportData.aiMemoKeywords)}" oninput="reportData.aiMemoKeywords = this.value">
+        <button class="btn-ai" style="padding:6px 12px; border:none; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer;" onclick="generateAIFindings()">文章を生成・反映</button>
       </div>
       <div class="a4-page">
         <div>
@@ -1003,27 +1141,27 @@
 
           <div class="result-block">
             <div class="result-label">【調査結果】</div>
-            <textarea class="result-textarea" rows="3" oninput="reportData.resultSummary = this.value">${escapeHtml(reportData.resultSummary)}</textarea>
+            <textarea class="result-textarea" rows="3" placeholder="「✨ AIで所見・見解を自動記載する」を押すと自動入力されます" oninput="reportData.resultSummary = this.value">${escapeHtml(reportData.resultSummary)}</textarea>
           </div>
 
           <div class="result-block">
             <div class="result-label">【見解書】</div>
-            <textarea class="result-textarea" rows="4" oninput="reportData.opinionText = this.value">${escapeHtml(reportData.opinionText)}</textarea>
+            <textarea class="result-textarea" rows="4" placeholder="二次被害の危険性や調査所見が自動記載されます" oninput="reportData.opinionText = this.value">${escapeHtml(reportData.opinionText)}</textarea>
           </div>
 
           <div class="result-block">
             <div class="result-label">原因</div>
-            <textarea class="result-textarea" rows="3" oninput="reportData.causeText = this.value">${escapeHtml(reportData.causeText)}</textarea>
+            <textarea class="result-textarea" rows="3" placeholder="特定された雨漏り原因が自動記載されます" oninput="reportData.causeText = this.value">${escapeHtml(reportData.causeText)}</textarea>
           </div>
 
           <div class="result-block">
             <div class="result-label">補修提案</div>
-            <textarea class="result-textarea" rows="4" oninput="reportData.proposalText = this.value">${escapeHtml(reportData.proposalText)}</textarea>
+            <textarea class="result-textarea" rows="4" placeholder="推奨される補修工事プランが自動記載されます" oninput="reportData.proposalText = this.value">${escapeHtml(reportData.proposalText)}</textarea>
           </div>
 
           <div class="result-block">
             <div class="result-label">結論</div>
-            <textarea class="result-textarea" rows="3" oninput="reportData.conclusionText = this.value">${escapeHtml(reportData.conclusionText)}</textarea>
+            <textarea class="result-textarea" rows="3" placeholder="調査の結論が自動記載されます" oninput="reportData.conclusionText = this.value">${escapeHtml(reportData.conclusionText)}</textarea>
           </div>
         </div>
         <div class="page-footer">-P${pResult} 調査結果・見解書-</div>
@@ -1031,7 +1169,7 @@
     `;
     container.appendChild(resultUnit);
 
-    // 6. P5以降 写真ページ群（自由に追加・削除・1〜6枚一括選択・移動編集）
+    // 6. P5以降 写真ページ群
     reportData.photoPages.forEach((page, pIdx) => {
       const pageNum = pPhotoStart + pIdx;
       const unit = document.createElement("div");
@@ -1086,7 +1224,15 @@
     });
   };
 
-  // 表紙写真
+  window.syncCoverAddress = (val) => {
+    reportData.coverAddress = val;
+    if (!reportData.buildingAddress || reportData.buildingAddress === val.slice(0, -1)) {
+      reportData.buildingAddress = val;
+      const ovInp = document.getElementById("overviewAddressInput");
+      if (ovInp) ovInp.value = val;
+    }
+  };
+
   window.triggerCoverPhoto = () => {
     document.getElementById("coverFileInput").value = "";
     document.getElementById("coverFileInput").click();
@@ -1105,14 +1251,12 @@
     renderAll();
   };
 
-  // 工法ページの削除
   window.toggleMethodPage = (show) => {
     if (!show && !confirm("「調査工法説明（P2）」のページを削除しますか？")) return;
     reportData.showMethodPage = show;
     renderAll();
   };
 
-  // 写真ページの追加・削除
   window.addPhotoPage = () => {
     reportData.photoPages.push(createEmptyPhotoPage("検証箇所", "散水調査および発光液投入による各検証箇所の記録写真です。", "検証箇所"));
     renderAll();
@@ -1139,7 +1283,6 @@
     reportData.photoPages[pIdx].slots[sIdx].title = val;
   };
 
-  // 個別写真の挿入・差替・移動・削除
   window.triggerSingleSlot = (pIdx, sIdx) => {
     targetPageIdx = pIdx;
     targetSlotIdx = sIdx;
@@ -1177,7 +1320,6 @@
     setStatus(`写真を ${circledNums[sIdx]} ⇄ ${circledNums[newIdx]} で入れ替えました`);
   };
 
-  // 任意フォルダから1〜6枚を選択順に自動投入（空き枠優先＆全上書き対応）
   window.triggerBulkUpload = (pIdx) => {
     targetPageIdx = pIdx;
     document.getElementById("bulkFileInput").value = "";
@@ -1188,13 +1330,11 @@
     if (files.length === 0) return;
 
     const slots = reportData.photoPages[targetPageIdx].slots;
-    // 空いている枠のインデックス一覧を取得
     const emptyIndices = [];
     slots.forEach((s, idx) => {
       if (!s.imageUrl) emptyIndices.push(idx);
     });
 
-    // 空き枠が選択枚数以上あれば空き枠に選択順に入れ、足りなければ①から順に入れる
     const targetIndices = emptyIndices.length >= files.length
       ? emptyIndices.slice(0, files.length)
       : files.map((_, i) => i);
@@ -1214,7 +1354,7 @@
     const client = reportData.clientName.trim();
     const note = reportData.rightHeaderNote.trim();
     if (!client && !note) {
-      alert("表紙の一番上（お客様名）または右上の入力欄に名前を入れてから保存してください。");
+      alert("表紙の一番上（お客様名）または物件名・現場名を入力してから保存してください。");
       return;
     }
     setStatus("⏳ クラウドへ写真と報告書データをアップロード中... 画面を閉じずにお待ちください");
@@ -1256,7 +1396,6 @@
     }
   };
 
-  // クラウド一覧
   async function refreshCaseList(selectId = "") {
     try {
       const q = query(collection(db, "reports"), orderBy("updatedAt", "desc"));
@@ -1273,11 +1412,10 @@
         selector.appendChild(opt);
       });
     } catch (e) {
-      setStatus("クラウド接続完了（新規報告書を作成できます）");
+      setStatus("クラウド接続完了（物件情報を入力して「✨ AI所見・見解を自動作成」を押すと自動記載されます）");
     }
   }
 
-  // 案件読み込み
   window.loadSelectedCase = async () => {
     const val = document.getElementById("caseSelector").value;
     if (!val) {
@@ -1306,7 +1444,6 @@
     }
   };
 
-  // 案件削除
   window.deleteCurrentCase = async () => {
     if (!currentCaseId) {
       alert("まだ保存されていない新規報告書です。");
@@ -1324,77 +1461,110 @@
     }
   };
 
-  // 直接PDF出力
+  // =========================================================================
+  // 1ページずつ確実にA4サイズへ収める高精度PDF直接出力（ページ切れゼロ）
+  // =========================================================================
   window.downloadDirectPDF = async () => {
     const client = reportData.clientName.trim() || "お客様";
     const note = reportData.rightHeaderNote.trim() || "現場";
     const filename = `雨漏調査診断報告書_${client}_${note}.pdf`;
 
-    setStatus("⏳ A4サイズのPDFを作成中... ページ数が多い場合は10秒ほどお待ちください");
-    document.body.classList.add("pdf-exporting");
-
-    const tempContainer = document.createElement("div");
-    tempContainer.style.width = "210mm";
-    tempContainer.style.background = "#fff";
-    const pages = document.querySelectorAll(".a4-page");
-
-    pages.forEach((p, idx) => {
-      const clone = p.cloneNode(true);
-      clone.style.boxShadow = "none";
-      clone.style.margin = "0";
-
-      const origInputs = p.querySelectorAll("input");
-      const cloneInputs = clone.querySelectorAll("input");
-      origInputs.forEach((inp, i) => {
-        cloneInputs[i].setAttribute("value", inp.value);
-      });
-
-      const origTextareas = p.querySelectorAll("textarea");
-      const cloneTextareas = clone.querySelectorAll("textarea");
-      origTextareas.forEach((ta, i) => {
-        cloneTextareas[i].textContent = ta.value;
-      });
-
-      const origSelects = p.querySelectorAll("select");
-      const cloneSelects = clone.querySelectorAll("select");
-      origSelects.forEach((sel, i) => {
-        const span = document.createElement("span");
-        span.textContent = sel.value;
-        span.style.fontSize = window.getComputedStyle(sel).fontSize;
-        cloneSelects[i].replaceWith(span);
-      });
-
-      if (idx === pages.length - 1) {
-        clone.style.pageBreakAfter = "auto";
-        clone.style.breakAfter = "auto";
-      }
-      tempContainer.appendChild(clone);
-    });
-
-    const opt = {
-      margin: 0,
-      filename: filename,
-      image: { type: "jpeg", quality: 0.9 },
-      html2canvas: { scale: 2, useCORS: true, logging: false },
-      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-      pagebreak: { mode: ["css", "legacy"] }
-    };
+    document.body.classList.add("pdf-capture-mode");
 
     try {
-      await html2pdf().set(opt).from(tempContainer).save();
-      setStatus("✅ PDFの作成が完了しました！（iPhoneでは画面下部の共有ボタンから保存・LINE送信できます）");
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4"
+      });
+
+      const pages = Array.from(document.querySelectorAll(".a4-page"));
+
+      for (let i = 0; i < pages.length; i++) {
+        setStatus(`⏳ PDF生成中... (${i + 1} / ${pages.length} ページ目処理中)`);
+
+        // 画面スクロール位置の影響を受けないよう専用ステージにクローンして撮影
+        const stage = document.createElement("div");
+        stage.style.position = "fixed";
+        stage.style.left = "-10000px";
+        stage.style.top = "0";
+        stage.style.width = "210mm";
+        stage.style.height = "297mm";
+        stage.style.background = "#ffffff";
+        stage.style.zIndex = "-1";
+
+        const clone = pages[i].cloneNode(true);
+        clone.style.boxShadow = "none";
+        clone.style.margin = "0";
+        clone.style.width = "210mm";
+        clone.style.height = "297mm";
+
+        // input・textarea・select の値を確実なテキストとして描画させる
+        const origInputs = pages[i].querySelectorAll("input");
+        const cloneInputs = clone.querySelectorAll("input");
+        origInputs.forEach((inp, idx) => {
+          cloneInputs[idx].value = inp.value;
+          cloneInputs[idx].setAttribute("value", inp.value);
+        });
+
+        const origTextareas = pages[i].querySelectorAll("textarea");
+        const cloneTextareas = clone.querySelectorAll("textarea");
+        origTextareas.forEach((ta, idx) => {
+          const div = document.createElement("div");
+          div.textContent = ta.value;
+          div.style.cssText = window.getComputedStyle(ta).cssText;
+          div.style.whiteSpace = "pre-wrap";
+          div.style.overflow = "hidden";
+          cloneTextareas[idx].replaceWith(div);
+        });
+
+        const origSelects = pages[i].querySelectorAll("select");
+        const cloneSelects = clone.querySelectorAll("select");
+        origSelects.forEach((sel, idx) => {
+          const span = document.createElement("span");
+          span.textContent = sel.value;
+          span.style.fontSize = window.getComputedStyle(sel).fontSize;
+          span.style.fontFamily = window.getComputedStyle(sel).fontFamily;
+          cloneSelects[idx].replaceWith(span);
+        });
+
+        stage.appendChild(clone);
+        document.body.appendChild(stage);
+
+        const canvas = await html2canvas(clone, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: "#ffffff",
+          logging: false,
+          width: clone.offsetWidth,
+          height: clone.offsetHeight
+        });
+
+        document.body.removeChild(stage);
+
+        const imgData = canvas.toDataURL("image/jpeg", 0.92);
+        if (i > 0) {
+          pdf.addPage("a4", "portrait");
+        }
+        // A4ぴったり（210mm × 297mm）に貼り付け（途中で切れることが絶対にありません）
+        pdf.addImage(imgData, "JPEG", 0, 0, 210, 297);
+      }
+
+      pdf.save(filename);
+      setStatus("✅ 1ページずつ綺麗に収まったA4 PDFの作成が完了しました！");
     } catch (err) {
       console.error(err);
-      setStatus("PDF作成エラーが出ました。右上の「印刷」ボタンからPDF保存をお試しください。", true);
+      setStatus("PDF作成中にエラーが発生しました。右上の「印刷」ボタンからPDF保存をお試しください。", true);
     } finally {
-      document.body.classList.remove("pdf-exporting");
+      document.body.classList.remove("pdf-capture-mode");
     }
   };
 
   window.addEventListener("DOMContentLoaded", async () => {
     renderAll();
     await refreshCaseList();
-    setStatus("✅ クラウド接続完了！社員全員で報告書を作成・共有できます");
+    setStatus("✅ クラウド接続完了！物件情報を入力して「✨ AI所見・見解を自動作成」を押すと自動記載されます");
   });
 </script>
 </body>
