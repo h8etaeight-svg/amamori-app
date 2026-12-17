@@ -989,8 +989,14 @@
   };
 
   window.saveGeminiApiKey = (val) => {
-    localStorage.setItem("amamori_gemini_api_key", val.trim());
-    if (val.trim()) {
+    const trimmed = val.trim();
+    localStorage.setItem("amamori_gemini_api_key", trimmed);
+    const badge = document.getElementById("aiKeyStatusBadge");
+    if (badge) {
+      badge.textContent = trimmed ? "✓ 保存済み" : "未設定";
+      badge.style.color = trimmed ? "#059669" : "#b91c1c";
+    }
+    if (trimmed) {
       setStatus("🔑 Gemini APIキーをこのブラウザに安全に保存しました");
     }
   };
@@ -1226,11 +1232,23 @@
   };
 
   // =========================================================================
-  // 本物のGemini AI連携（自由な調査メモからプロの報告書を自動生成）
+  // 本物のGemini AI連携（画面上のAPIキー・メモを直接読み取り）
   // =========================================================================
   window.generateAIFindings = async () => {
-    const apiKey = getGeminiApiKey();
-    const memo = (reportData.aiMemoKeywords || "").trim();
+    const keyInput = document.querySelector(".ai-key-input");
+    const memoInput = document.querySelector(".ai-assist-textarea");
+    const apiKey = (keyInput && keyInput.value.trim()) ? keyInput.value.trim() : getGeminiApiKey();
+    const memo = (memoInput && memoInput.value.trim()) ? memoInput.value.trim() : (reportData.aiMemoKeywords || "").trim();
+
+    if (apiKey) {
+      localStorage.setItem("amamori_gemini_api_key", apiKey);
+      const badge = document.getElementById("aiKeyStatusBadge");
+      if (badge) {
+        badge.textContent = "✓ 保存済み";
+        badge.style.color = "#059669";
+      }
+    }
+    reportData.aiMemoKeywords = memo;
 
     if (!apiKey) {
       alert("P4（調査結果・見解書）の上にある「🔑 Gemini APIキー」欄に、Google AI Studioで作成したAPIキーを貼り付けてからもう一度押してください。");
@@ -1557,7 +1575,7 @@ ${memo}
         <div class="ai-key-row">
           <span style="font-weight:bold; color:#5b21b6;">🔑 Gemini APIキー（このブラウザのみ保存）：</span>
           <input type="password" class="ai-key-input" placeholder="Google AI Studioのキーを貼り付け" value="${escapeHtml(savedKey)}" oninput="saveGeminiApiKey(this.value)">
-          <span style="font-size:11px; color:${savedKey ? "#059669" : "#b91c1c"}; font-weight:bold;">
+          <span id="aiKeyStatusBadge" style="font-size:11px; color:${savedKey ? "#059669" : "#b91c1c"}; font-weight:bold;">
             ${savedKey ? "✓ 保存済み" : "未設定"}
           </span>
         </div>
