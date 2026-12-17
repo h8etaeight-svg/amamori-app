@@ -198,25 +198,43 @@
     cursor: pointer;
   }
 
-  /* AI所見生成アシストパネル */
+  /* AI所見生成アシストパネル（複数行・自由改行対応） */
   .ai-assist-panel {
     background: #f5f3ff;
     border: 1.5px solid #c4b5fd;
     border-top: none;
-    padding: 10px 14px;
+    padding: 12px 14px;
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
+    flex-direction: column;
+    gap: 10px;
   }
-  .ai-assist-input {
-    flex: 1;
-    min-width: 220px;
-    padding: 7px 10px;
+  .ai-assist-col {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ai-assist-label {
+    font-size: 12px;
+    font-weight: bold;
+    color: #5b21b6;
+  }
+  .ai-assist-textarea {
+    width: 100%;
+    min-height: 62px;
+    padding: 8px 10px;
     border: 1px solid #a78bfa;
     border-radius: 5px;
     font-size: 13px;
+    line-height: 1.5;
     font-family: inherit;
+    background: #fff;
+    resize: vertical;
+  }
+  .ai-assist-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
   }
 
   /* A4用紙共通 */
@@ -558,7 +576,7 @@
     font-size: 9.5pt;
     line-height: 1.55;
     font-family: inherit;
-    resize: none;
+    resize: vertical;
     outline: none;
   }
 
@@ -717,10 +735,6 @@
     overflow: visible;
     pointer-events: none;
   }
-  .shape-hit {
-    pointer-events: stroke;
-    cursor: move;
-  }
   .shape-handle {
     position: absolute;
     width: 16px;
@@ -804,7 +818,7 @@
     <button class="btn-del-case" onclick="deleteCurrentCase()">🗑️ 案件削除</button>
   </div>
 </div>
-<div class="status-bar" id="statusBar">クラウド接続中... 写真ページの「✏️ 図形（矢印・丸）」で隣の枠からも自在に矢印を引っ張って曲げられます</div>
+<div class="status-bar" id="statusBar">クラウド接続中... P4で複数行・自由改行して正確に文章作成できます</div>
 
 <!-- 報告書全体 -->
 <div class="pages-wrapper" id="report-document"></div>
@@ -879,7 +893,6 @@
   let targetPageIdx = 0;
   let targetSlotIdx = 0;
 
-  // 図形編集状態
   let activeDrawPageIdx = -1;
   let selectedShapeId = "";
   let defaultDrawColor = "#ef4444";
@@ -892,7 +905,7 @@
       title: title,
       desc: desc,
       hideEmptySlots: true,
-      shapes: [], // ページ全体に描画できるエクセル風の図形（枠をまたげる）
+      shapes: [],
       slots: Array.from({ length: 6 }, () => ({
         title: sTitle,
         imageUrl: ""
@@ -932,7 +945,8 @@
       surveyEngineer: "",
       surveyMethod: "散水による漏水再現法・特許工法 レインボービューシステム・ガス検知調査",
 
-      aiMemoKeywords: "",
+      aiCauseText: "",
+      aiNonCauseText: "",
 
       resultSummary: "",
       opinionText: "",
@@ -996,12 +1010,11 @@
   // ページ全体のSVG図形生成（エクセル風：直線矢印・曲がり矢印・丸・四角）
   // =========================================================================
   function buildPageShapesSvgString(shapes) {
-    // A4 210mm x 297mm を viewBox 0 0 210 297 として mm 単位で正確に描画
     let defs = "";
     let elems = "";
     (shapes || []).forEach(sh => {
       const color = sh.color || "#ef4444";
-      const sw = Math.max(0.4, (sh.width || 3.5) * 0.35); // mm換算
+      const sw = Math.max(0.4, (sh.width || 3.5) * 0.35);
       const markerId = `arrow_${sh.id}`;
 
       if (sh.type === "line-arrow" || sh.type === "curve-arrow") {
@@ -1118,13 +1131,6 @@
     renderAll();
   };
 
-  window.selectShape = (e, pIdx, shapeId) => {
-    e.stopPropagation();
-    activeDrawPageIdx = pIdx;
-    selectedShapeId = shapeId;
-    renderAll();
-  };
-
   window.startHandleDrag = (e, pIdx, shapeId, role) => {
     e.stopPropagation();
     if (e.cancelable) e.preventDefault();
@@ -1194,81 +1200,86 @@
     window.addEventListener("touchend", onEnd);
   };
 
-  // AI 所見・見解 自動生成
+  // =========================================================================
+  // 調査結果・見解書 自動生成（複数行・自由改行にも対応）
+  // =========================================================================
   window.generateAIFindings = () => {
     const propName = reportData.rightHeaderNote || reportData.buildingTarget || "対象建物";
     const usage = reportData.buildingUsage || "建物";
-    const scale = reportData.buildingScale.replace(" 階建 / 構造：", "").trim() || "対象構造";
+    const scale = reportData.buildingScale.replace(" 階建 / 構造：", "").trim() || "";
     const targetArea = reportData.surveyTarget || reportData.buildingTarget || "漏水被害箇所およびその上部・外壁周辺";
     const method = reportData.surveyMethod || "散水調査・レインボービューシステム・ガス検知調査";
-    const memo = reportData.aiMemoKeywords.trim();
+
+    const directCause = (reportData.aiCauseText || "").trim();
+    const nonCause = (reportData.aiNonCauseText || "").trim();
 
     const causeTitles = [];
-    const leakTitles = [];
     reportData.photoPages.forEach(page => {
       page.slots.forEach(slot => {
-        if (slot.imageUrl || (slot.title && slot.title !== page.title)) {
-          if (page.title.includes("原因") && slot.title && slot.title !== "原因箇所：") {
-            causeTitles.push(slot.title.replace(/^原因箇所：?/, "").trim());
-          }
-          if (page.title.includes("漏水") && slot.title && slot.title !== "漏水箇所：") {
-            leakTitles.push(slot.title.replace(/^漏水箇所：?/, "").trim());
-          }
+        if (page.title.includes("原因") && slot.title && slot.title !== "原因箇所：") {
+          causeTitles.push(slot.title.replace(/^原因箇所：?/, "").trim());
         }
       });
     });
 
-    const detectedCount = causeTitles.length > 0 ? `${causeTitles.length}箇所` : "複数箇所";
-    const causeDetailText = causeTitles.length > 0
-      ? `特に「${causeTitles.join("」「")}」において明確な浸入反応を確認致しました。`
-      : (memo ? `現地の調査状況（${memo}）において明確な浸入反応を確認致しました。` : "外壁取り合い部・シーリング劣化部および防水層端部において明確な浸入反応を確認致しました。");
+    const mainCauseLabel = directCause || (causeTitles.length > 0 ? causeTitles.join("、") : "調査にて特定された原因箇所");
 
-    const leakDetailText = leakTitles.length > 0
-      ? `室内側では「${leakTitles.join("」「")}」にて浸水・温度低下反応を確認しております。`
-      : `${targetArea}において雨水の浸入経路および滞留状況を確認しております。`;
+    // 複数行で入力された場合も箇条書きっぽく見やすく整形
+    const formatBulletLines = (txt) => {
+      return txt.split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(Boolean)
+        .map(line => line.startsWith("・") ? line : `・${line}`)
+        .join("\n");
+    };
 
-    reportData.resultSummary =
-      `【調査結果】\n` +
-      `${propName}（${usage}${scale !== "対象構造" ? "・" + scale : ""}）の${targetArea}を対象に、${method}による原因特定調査を実施致しました。\n` +
-      `今回の調査により、雨漏りの原因となっている浸入口を${detectedCount}特定致しました。${causeDetailText}`;
-
-    reportData.opinionText =
-      `【見解書】\n` +
-      `${leakDetailText}\n` +
-      `今回特定された原因箇所をこのまま放置した場合、降雨のたびに構造躯体内部へ雨水が浸入し続け、下地材の腐食・カビの発生・断熱材の劣化、さらには階下や隣接区画への二次被害（漏水範囲の拡大・電気設備の不具合等）が発生する高い危険性があります。早期の適切な止水・防水改修工事が必要と判断致します。`;
-
-    if (memo) {
-      reportData.causeText = `・${memo}\n・経年劣化に伴うシーリング材の破断・剥離および防水層・取り合い部の隙間からの雨水浸入`;
-    } else if (causeTitles.length > 0) {
-      reportData.causeText = causeTitles.map(t => `・${t} からの雨水浸入`).join("\n");
-    } else {
-      reportData.causeText = `・外壁クラック・サッシ廻りおよび笠木ジョイント部のシーリング経年劣化による破断\n・防水層立ち上がり端部および配管貫通部廻りの隙間からの雨水浸入`;
+    // 【調査結果】
+    let resultText =
+      `${propName}（${usage}${scale ? "・" + scale : ""}）の${targetArea}を対象に、${method}による原因特定調査を実施致しました。\n` +
+      `今回の調査により、雨漏りの原因となっている浸入口を以下の通り特定致しました。\n${formatBulletLines(mainCauseLabel)}`;
+    if (nonCause) {
+      resultText += `\n\nなお、以下の箇所にも不具合を確認致しましたが、今回の漏水被害を発生させているものではないことを確認しております。\n${formatBulletLines(nonCause)}`;
     }
+    reportData.resultSummary = resultText;
 
-    let proposals = [];
-    if (memo.includes("配管") || causeDetailText.includes("配管")) {
-      proposals.push("・横引き配管廻りおよび貫通部の防水層改修・止水処理工事");
+    // 【見解書】
+    let opinionText =
+      `今回の漏水は上記原因箇所からの雨水浸入によるものです。\n` +
+      `今回特定された原因箇所をこのまま放置した場合、降雨のたびに構造躯体内部へ雨水が浸入し続け、下地材の腐食・カビの発生・断熱材の劣化、さらには階下や隣接区画への二次被害が発生する高い危険性があります。早期の適切な止水・防水補修工事が必要と判断致します。`;
+    if (nonCause) {
+      opinionText += `\nなお、原因ではない不具合箇所については、現時点では漏水の直接原因ではありませんが、今後の劣化進行に伴う将来的な漏水リスクを防ぐため、予防的な補修をご検討いただくことを推奨致します。`;
     }
-    if (memo.includes("外壁") || memo.includes("クラック") || memo.includes("サッシ")) {
-      proposals.push("・外壁クラック補修およびサッシ・目地シーリング打ち替え工事");
+    reportData.opinionText = opinionText;
+
+    // 原因
+    let causeText = formatBulletLines(mainCauseLabel);
+    if (nonCause) {
+      causeText += `\n\n（※以下の不具合も確認されましたが、今回の漏水被害の原因ではないことを確認済み）\n${formatBulletLines(nonCause)}`;
     }
-    if (memo.includes("屋上") || memo.includes("バルコニー") || memo.includes("防水")) {
-      proposals.push("・屋上・バルコニー防水層の改修および端部シーリング処理工事");
-    }
-    if (proposals.length === 0) {
-      proposals = [
-        "・特定された原因箇所への内部からの止水材注入工事",
-        "・外部側からの止水材充填およびシーリング打ち替え工事",
-        "・取り合い部・配管廻り等の防水層部分補修工事"
-      ];
+    reportData.causeText = causeText;
+
+    // 補修提案
+    let proposals = mainCauseLabel.split(/\r?\n/)
+      .map(l => l.trim().replace(/^・/, ""))
+      .filter(Boolean)
+      .map(l => (l.includes("シール") || l.includes("シーリング"))
+        ? `・${l}のシーリング打ち替え・止水補修工事（漏水原因箇所）`
+        : `・${l}への止水・防水補修工事（漏水原因箇所）`
+      );
+    if (nonCause) {
+      nonCause.split(/\r?\n/)
+        .map(l => l.trim().replace(/^・/, ""))
+        .filter(Boolean)
+        .forEach(l => proposals.push(`・【予防・推奨】${l}の部分補修（将来的な漏水予防のため）`));
     }
     reportData.proposalText = proposals.join("\n");
 
+    // 結論
     reportData.conclusionText =
-      `今回の調査により雨漏りの浸入経路は明確に特定されております。上記ご提案の止水・防水補修工事を原因箇所に対してピンポイントで実施することで、不要な全面工事を抑えつつ、確実な雨漏りの解消および再発防止が可能であると結論付けます。`;
+      `今回の調査により、雨漏りの浸入経路は明確に特定されております。特定された原因箇所に対してピンポイントで止水・防水補修工事を実施することで、不要な全面工事を抑えつつ、確実な雨漏りの解消および再発防止が可能であると結論付けます。`;
 
     renderAll();
-    setStatus("✨ 物件情報・調査内容をもとに AI が「調査結果・見解書（P4）」を自動作成しました！");
+    setStatus("✨ 複数行の内容も含めて「調査結果・見解書（P4）」へ反映しました！");
   };
 
   // =========================================================================
@@ -1499,20 +1510,28 @@
     `;
     container.appendChild(overviewUnit);
 
-    // 5. P4 調査結果・見解書
+    // 5. P4 調査結果・見解書（複数行・自由改行対応）
     const resultUnit = document.createElement("div");
     resultUnit.className = "page-unit";
     resultUnit.innerHTML = `
       <div class="page-controls">
-        <span>📄 P${pResult}：調査結果・見解書（AI自動記載＆直接編集）</span>
+        <span>📄 P${pResult}：調査結果・見解書（自由改行・原因と非原因を分けて自動作成）</span>
         <div class="page-controls-btns">
-          <button class="btn-ai" onclick="generateAIFindings()">✨ AIで所見・見解を自動記載する</button>
+          <button class="btn-ai" onclick="generateAIFindings()">✨ 文章を生成・反映</button>
         </div>
       </div>
       <div class="ai-assist-panel">
-        <span style="font-size:12px; font-weight:bold; color:#5b21b6;">🤖 AI作成メモ（任意）：</span>
-        <input type="text" class="ai-assist-input" placeholder="例：3階バルコニー笠木シーリング破断、202号室天井から漏水" value="${escapeHtml(reportData.aiMemoKeywords)}" oninput="reportData.aiMemoKeywords = this.value">
-        <button class="btn-ai" style="padding:6px 12px; border:none; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer;" onclick="generateAIFindings()">文章を生成・反映</button>
+        <div class="ai-assist-col">
+          <span class="ai-assist-label">① 原因箇所（直接の原因・Enterで自由に改行できます）：</span>
+          <textarea class="ai-assist-textarea" placeholder="例：&#10;306号室バルコニー天端のシール切れ&#10;サッシ廻りシーリング破断" oninput="reportData.aiCauseText = this.value">${escapeHtml(reportData.aiCauseText)}</textarea>
+        </div>
+        <div class="ai-assist-col">
+          <span class="ai-assist-label">② 不具合はあるが原因ではない箇所（任意・Enterで自由に改行できます）：</span>
+          <textarea class="ai-assist-textarea" placeholder="例：&#10;306号室ベランダ内の防水立上りの不具合（漏水被害は発生させていない）" oninput="reportData.aiNonCauseText = this.value">${escapeHtml(reportData.aiNonCauseText)}</textarea>
+        </div>
+        <div class="ai-assist-actions">
+          <button class="btn-ai" style="padding:7px 16px; border:none; border-radius:4px; font-size:13px; font-weight:bold; cursor:pointer;" onclick="generateAIFindings()">✨ 文章を生成・反映</button>
+        </div>
       </div>
       <div class="a4-page">
         <div>
@@ -1520,12 +1539,12 @@
 
           <div class="result-block">
             <div class="result-label">【調査結果】</div>
-            <textarea class="result-textarea" rows="3" placeholder="「✨ AIで所見・見解を自動記載する」を押すと自動入力されます" oninput="reportData.resultSummary = this.value">${escapeHtml(reportData.resultSummary)}</textarea>
+            <textarea class="result-textarea" rows="4" placeholder="上の①・②を入力して「✨ 文章を生成・反映」を押すと自動作成されます" oninput="reportData.resultSummary = this.value">${escapeHtml(reportData.resultSummary)}</textarea>
           </div>
 
           <div class="result-block">
             <div class="result-label">【見解書】</div>
-            <textarea class="result-textarea" rows="4" placeholder="二次被害の危険性や調査所見が自動記載されます" oninput="reportData.opinionText = this.value">${escapeHtml(reportData.opinionText)}</textarea>
+            <textarea class="result-textarea" rows="5" placeholder="二次被害の危険性や予防補修の推奨が自動記載されます" oninput="reportData.opinionText = this.value">${escapeHtml(reportData.opinionText)}</textarea>
           </div>
 
           <div class="result-block">
@@ -1535,7 +1554,7 @@
 
           <div class="result-block">
             <div class="result-label">補修提案</div>
-            <textarea class="result-textarea" rows="4" placeholder="推奨される補修工事プランが自動記載されます" oninput="reportData.proposalText = this.value">${escapeHtml(reportData.proposalText)}</textarea>
+            <textarea class="result-textarea" rows="3" placeholder="推奨される補修工事プランが自動記載されます" oninput="reportData.proposalText = this.value">${escapeHtml(reportData.proposalText)}</textarea>
           </div>
 
           <div class="result-block">
@@ -1548,7 +1567,7 @@
     `;
     container.appendChild(resultUnit);
 
-    // 6. P5以降 写真ページ群（ページ全体をまたいで描けるエクセル風図形レイヤー付き）
+    // 6. P5以降 写真ページ群
     reportData.photoPages.forEach((page, pIdx) => {
       const pageNum = pPhotoStart + pIdx;
       const unit = document.createElement("div");
@@ -1587,7 +1606,6 @@
         `;
       });
 
-      // 図形ハンドル生成（編集モード時のみ表示）
       let handlesHtml = "";
       if (isDrawMode) {
         shapes.forEach(sh => {
@@ -1669,7 +1687,6 @@
 
           <div class="page-footer" id="footer-page-${pIdx}">-P${pageNum} ${escapeHtml(page.title)}-</div>
 
-          <!-- ページ全体オーバーレイ（写真枠をまたいで矢印を引ける） -->
           <div id="page-overlay-${pIdx}" class="page-shapes-overlay ${isDrawMode ? "editing" : ""}">
             <div id="page-svg-wrap-${pIdx}" style="position:absolute; inset:0; width:100%; height:100%;">
               ${buildPageShapesSvgString(shapes)}
@@ -1853,7 +1870,7 @@
 
       await setDoc(doc(db, "reports", currentCaseId), payload);
       await refreshCaseList(currentCaseId);
-      setStatus("✅ クラウド保存完了！写真と矢印・丸の図形もすべて保存されました");
+      setStatus("✅ クラウド保存完了！写真と図形・文章もすべて保存されました");
     } catch (err) {
       console.error(err);
       setStatus("❌ 保存エラー: " + err.message, true);
@@ -1876,7 +1893,7 @@
         selector.appendChild(opt);
       });
     } catch (e) {
-      setStatus("クラウド接続完了（写真ページの「✏️ 図形（矢印・丸）」で自由に描画できます）");
+      setStatus("クラウド接続完了（P4で複数行・自由改行して作成できます）");
     }
   }
 
@@ -1931,7 +1948,7 @@
   };
 
   // =========================================================================
-  // 高精度A4 PDF直接出力（図形SVGも消えずに高画質出力）
+  // 高精度A4 PDF直接出力
   // =========================================================================
   window.downloadDirectPDF = async () => {
     const client = reportData.clientName.trim() || "お客様";
@@ -1972,7 +1989,6 @@
         clone.style.width = "210mm";
         clone.style.height = "297mm";
 
-        // 写真ページの図形SVGをPDF出力で確実に描画されるData URI imgへ差し替え
         const photoPageIdxAttr = pages[i].getAttribute("data-photo-page-idx");
         if (photoPageIdxAttr !== null) {
           const pIdx = parseInt(photoPageIdxAttr, 10);
@@ -2058,7 +2074,7 @@
       }
 
       pdf.save(filename);
-      setStatus("✅ A4 PDFの作成が完了しました！（図形も綺麗に出力されています）");
+      setStatus("✅ A4 PDFの作成が完了しました！（図形・文章も綺麗に出力されています）");
     } catch (err) {
       console.error(err);
       setStatus("PDF作成中にエラーが発生しました。右上の「印刷」ボタンからPDF保存をお試しください。", true);
@@ -2070,7 +2086,7 @@
   window.addEventListener("DOMContentLoaded", async () => {
     renderAll();
     await refreshCaseList();
-    setStatus("✅ クラウド接続完了！写真ページの「✏️ 図形（矢印・丸）」で自由に描画できます");
+    setStatus("✅ クラウド接続完了！P4で複数行・自由改行して作成できます");
   });
 </script>
 </body>
