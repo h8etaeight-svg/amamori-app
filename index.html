@@ -198,7 +198,7 @@
     cursor: pointer;
   }
 
-  /* AI所見生成アシストパネル（複数行・自由改行対応） */
+  /* AI所見生成アシストパネル（自由記述・複数行＋APIキー保存） */
   .ai-assist-panel {
     background: #f5f3ff;
     border: 1.5px solid #c4b5fd;
@@ -206,35 +206,50 @@
     padding: 12px 14px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
   }
-  .ai-assist-col {
+  .ai-key-row {
     display: flex;
-    flex-direction: column;
-    gap: 4px;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    background: #ede9fe;
+    padding: 6px 10px;
+    border-radius: 5px;
+    font-size: 12px;
+  }
+  .ai-key-input {
+    flex: 1;
+    min-width: 180px;
+    padding: 5px 8px;
+    border: 1px solid #a78bfa;
+    border-radius: 4px;
+    font-size: 12px;
+    background: #fff;
   }
   .ai-assist-label {
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: bold;
     color: #5b21b6;
   }
   .ai-assist-textarea {
     width: 100%;
-    min-height: 62px;
-    padding: 8px 10px;
-    border: 1px solid #a78bfa;
+    min-height: 110px;
+    padding: 9px 11px;
+    border: 1.5px solid #a78bfa;
     border-radius: 5px;
     font-size: 13px;
-    line-height: 1.5;
+    line-height: 1.55;
     font-family: inherit;
     background: #fff;
     resize: vertical;
   }
   .ai-assist-actions {
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
     align-items: center;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   /* A4用紙共通 */
@@ -818,7 +833,7 @@
     <button class="btn-del-case" onclick="deleteCurrentCase()">🗑️ 案件削除</button>
   </div>
 </div>
-<div class="status-bar" id="statusBar">クラウド接続中... P4で複数行・自由改行して正確に文章作成できます</div>
+<div class="status-bar" id="statusBar">クラウド接続中... P4の自由メモから本物のGemini AIが報告書を自動作成します</div>
 
 <!-- 報告書全体 -->
 <div class="pages-wrapper" id="report-document"></div>
@@ -945,8 +960,7 @@
       surveyEngineer: "",
       surveyMethod: "散水による漏水再現法・特許工法 レインボービューシステム・ガス検知調査",
 
-      aiCauseText: "",
-      aiNonCauseText: "",
+      aiMemoKeywords: "",
 
       resultSummary: "",
       opinionText: "",
@@ -973,6 +987,17 @@
     bar.style.background = isError ? "#fee2e2" : "#e0f2fe";
     bar.style.color = isError ? "#b91c1c" : "#0369a1";
   };
+
+  window.saveGeminiApiKey = (val) => {
+    localStorage.setItem("amamori_gemini_api_key", val.trim());
+    if (val.trim()) {
+      setStatus("🔑 Gemini APIキーをこのブラウザに安全に保存しました");
+    }
+  };
+
+  function getGeminiApiKey() {
+    return (localStorage.getItem("amamori_gemini_api_key") || "").trim();
+  }
 
   function compressImage(file, maxWidth = 1200, quality = 0.8) {
     return new Promise((resolve, reject) => {
@@ -1201,85 +1226,92 @@
   };
 
   // =========================================================================
-  // 調査結果・見解書 自動生成（複数行・自由改行にも対応）
+  // 本物のGemini AI連携（自由な調査メモからプロの報告書を自動生成）
   // =========================================================================
-  window.generateAIFindings = () => {
+  window.generateAIFindings = async () => {
+    const apiKey = getGeminiApiKey();
+    const memo = (reportData.aiMemoKeywords || "").trim();
+
+    if (!apiKey) {
+      alert("P4（調査結果・見解書）の上にある「🔑 Gemini APIキー」欄に、Google AI Studioで作成したAPIキーを貼り付けてからもう一度押してください。");
+      return;
+    }
+    if (!memo) {
+      alert("P4の「🤖 調査の流れ・現場メモ」欄に、調査内容（例：ロープアクセスで調査した、原因は〇〇、〇〇の不具合は原因ではない等）を入力してください。");
+      return;
+    }
+
+    setStatus("⏳ Gemini AI が調査メモを解析して報告書を作成中...");
+
     const propName = reportData.rightHeaderNote || reportData.buildingTarget || "対象建物";
     const usage = reportData.buildingUsage || "建物";
     const scale = reportData.buildingScale.replace(" 階建 / 構造：", "").trim() || "";
-    const targetArea = reportData.surveyTarget || reportData.buildingTarget || "漏水被害箇所およびその上部・外壁周辺";
+    const targetArea = reportData.surveyTarget || reportData.buildingTarget || "漏水被害箇所およびその周辺";
     const method = reportData.surveyMethod || "散水調査・レインボービューシステム・ガス検知調査";
 
-    const directCause = (reportData.aiCauseText || "").trim();
-    const nonCause = (reportData.aiNonCauseText || "").trim();
+    const prompt = `
+あなたは経験豊富な「雨漏り調査技師（株式会社 日本雨漏調査隊）」です。
+以下の建物情報と現場の調査メモを正確に読み取り、公式な雨漏調査診断報告書の5項目を作成してください。
 
-    const causeTitles = [];
-    reportData.photoPages.forEach(page => {
-      page.slots.forEach(slot => {
-        if (page.title.includes("原因") && slot.title && slot.title !== "原因箇所：") {
-          causeTitles.push(slot.title.replace(/^原因箇所：?/, "").trim());
-        }
+【重要なルール】
+1. 現場メモに書かれている事実（調査手法、ロープアクセスの使用など）を正確に文章に反映してください。
+2. 「不具合はあるが、今回の漏水被害の原因ではない」といった否定・除外のニュアンスを絶対に間違えず、直接の原因と明確に区別して記載してください。
+3. 専門的で丁寧な報告書文体（「〜致しました。」「〜確認しております。」等）で作成してください。
+4. 必ず以下のJSON形式のみで返答してください（マークダウンの \`\`\`json などの囲みは不要です）。
+
+{
+  "resultSummary": "【調査結果】の本文（調査手法や流れ、特定した原因、および原因ではない不具合の補足）",
+  "opinionText": "【見解書】の本文（二次被害の危険性、原因ではない不具合箇所に対する予防的補修の推奨など）",
+  "causeText": "原因の本文（箇条書き・原因ではない箇所は※注記で明確に区別）",
+  "proposalText": "補修提案の本文（直接原因への補修と、必要に応じて予防・推奨補修を箇条書き）",
+  "conclusionText": "結論の本文（ピンポイント補修で確実な解消・再発防止が可能である旨）"
+}
+
+【建物・調査情報】
+・物件名：${propName}
+・用途／規模：${usage} ${scale}
+・調査対象：${targetArea}
+・基本調査工法：${method}
+
+【現場の調査メモ・流れ】
+${memo}
+`;
+
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.2
+          }
+        })
       });
-    });
 
-    const mainCauseLabel = directCause || (causeTitles.length > 0 ? causeTitles.join("、") : "調査にて特定された原因箇所");
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error?.message || `HTTP ${response.status}`);
+      }
 
-    // 複数行で入力された場合も箇条書きっぽく見やすく整形
-    const formatBulletLines = (txt) => {
-      return txt.split(/\r?\n/)
-        .map(line => line.trim())
-        .filter(Boolean)
-        .map(line => line.startsWith("・") ? line : `・${line}`)
-        .join("\n");
-    };
+      const data = await response.json();
+      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const parsed = JSON.parse(rawText);
 
-    // 【調査結果】
-    let resultText =
-      `${propName}（${usage}${scale ? "・" + scale : ""}）の${targetArea}を対象に、${method}による原因特定調査を実施致しました。\n` +
-      `今回の調査により、雨漏りの原因となっている浸入口を以下の通り特定致しました。\n${formatBulletLines(mainCauseLabel)}`;
-    if (nonCause) {
-      resultText += `\n\nなお、以下の箇所にも不具合を確認致しましたが、今回の漏水被害を発生させているものではないことを確認しております。\n${formatBulletLines(nonCause)}`;
+      reportData.resultSummary = parsed.resultSummary || "";
+      reportData.opinionText = parsed.opinionText || "";
+      reportData.causeText = parsed.causeText || "";
+      reportData.proposalText = parsed.proposalText || "";
+      reportData.conclusionText = parsed.conclusionText || "";
+
+      renderAll();
+      setStatus("✅ Gemini AI が調査メモを読み取って、5項目すべてを自動作成しました！");
+    } catch (err) {
+      console.error(err);
+      setStatus("❌ AI作成エラー: " + err.message, true);
+      alert("AI文章作成でエラーが発生しました。\nAPIキーが正しいか確認してください。\n詳細: " + err.message);
     }
-    reportData.resultSummary = resultText;
-
-    // 【見解書】
-    let opinionText =
-      `今回の漏水は上記原因箇所からの雨水浸入によるものです。\n` +
-      `今回特定された原因箇所をこのまま放置した場合、降雨のたびに構造躯体内部へ雨水が浸入し続け、下地材の腐食・カビの発生・断熱材の劣化、さらには階下や隣接区画への二次被害が発生する高い危険性があります。早期の適切な止水・防水補修工事が必要と判断致します。`;
-    if (nonCause) {
-      opinionText += `\nなお、原因ではない不具合箇所については、現時点では漏水の直接原因ではありませんが、今後の劣化進行に伴う将来的な漏水リスクを防ぐため、予防的な補修をご検討いただくことを推奨致します。`;
-    }
-    reportData.opinionText = opinionText;
-
-    // 原因
-    let causeText = formatBulletLines(mainCauseLabel);
-    if (nonCause) {
-      causeText += `\n\n（※以下の不具合も確認されましたが、今回の漏水被害の原因ではないことを確認済み）\n${formatBulletLines(nonCause)}`;
-    }
-    reportData.causeText = causeText;
-
-    // 補修提案
-    let proposals = mainCauseLabel.split(/\r?\n/)
-      .map(l => l.trim().replace(/^・/, ""))
-      .filter(Boolean)
-      .map(l => (l.includes("シール") || l.includes("シーリング"))
-        ? `・${l}のシーリング打ち替え・止水補修工事（漏水原因箇所）`
-        : `・${l}への止水・防水補修工事（漏水原因箇所）`
-      );
-    if (nonCause) {
-      nonCause.split(/\r?\n/)
-        .map(l => l.trim().replace(/^・/, ""))
-        .filter(Boolean)
-        .forEach(l => proposals.push(`・【予防・推奨】${l}の部分補修（将来的な漏水予防のため）`));
-    }
-    reportData.proposalText = proposals.join("\n");
-
-    // 結論
-    reportData.conclusionText =
-      `今回の調査により、雨漏りの浸入経路は明確に特定されております。特定された原因箇所に対してピンポイントで止水・防水補修工事を実施することで、不要な全面工事を抑えつつ、確実な雨漏りの解消および再発防止が可能であると結論付けます。`;
-
-    renderAll();
-    setStatus("✨ 複数行の内容も含めて「調査結果・見解書（P4）」へ反映しました！");
   };
 
   // =========================================================================
@@ -1510,27 +1542,30 @@
     `;
     container.appendChild(overviewUnit);
 
-    // 5. P4 調査結果・見解書（複数行・自由改行対応）
+    // 5. P4 調査結果・見解書（本物のGemini AI連携）
+    const savedKey = getGeminiApiKey();
     const resultUnit = document.createElement("div");
     resultUnit.className = "page-unit";
     resultUnit.innerHTML = `
       <div class="page-controls">
-        <span>📄 P${pResult}：調査結果・見解書（自由改行・原因と非原因を分けて自動作成）</span>
+        <span>📄 P${pResult}：調査結果・見解書（Gemini AI 自動作成＆直接編集）</span>
         <div class="page-controls-btns">
-          <button class="btn-ai" onclick="generateAIFindings()">✨ 文章を生成・反映</button>
+          <button class="btn-ai" onclick="generateAIFindings()">✨ AIで所見・見解を自動作成</button>
         </div>
       </div>
       <div class="ai-assist-panel">
-        <div class="ai-assist-col">
-          <span class="ai-assist-label">① 原因箇所（直接の原因・Enterで自由に改行できます）：</span>
-          <textarea class="ai-assist-textarea" placeholder="例：&#10;306号室バルコニー天端のシール切れ&#10;サッシ廻りシーリング破断" oninput="reportData.aiCauseText = this.value">${escapeHtml(reportData.aiCauseText)}</textarea>
+        <div class="ai-key-row">
+          <span style="font-weight:bold; color:#5b21b6;">🔑 Gemini APIキー（このブラウザのみ保存）：</span>
+          <input type="password" class="ai-key-input" placeholder="Google AI Studioのキーを貼り付け" value="${escapeHtml(savedKey)}" oninput="saveGeminiApiKey(this.value)">
+          <span style="font-size:11px; color:${savedKey ? "#059669" : "#b91c1c"}; font-weight:bold;">
+            ${savedKey ? "✓ 保存済み" : "未設定"}
+          </span>
         </div>
-        <div class="ai-assist-col">
-          <span class="ai-assist-label">② 不具合はあるが原因ではない箇所（任意・Enterで自由に改行できます）：</span>
-          <textarea class="ai-assist-textarea" placeholder="例：&#10;306号室ベランダ内の防水立上りの不具合（漏水被害は発生させていない）" oninput="reportData.aiNonCauseText = this.value">${escapeHtml(reportData.aiNonCauseText)}</textarea>
-        </div>
+        <span class="ai-assist-label">🤖 調査の流れ・現場メモ（Enterで自由に改行OK）：</span>
+        <textarea class="ai-assist-textarea" placeholder="例：&#10;・ロープアクセスを使用して3階外壁および306号室バルコニーを調査した&#10;・原因箇所は306号室のバルコニー天端のシール切れ&#10;・306号室ベランダ内の防水立上りに不具合があったが、漏水被害を発生させている事はない" oninput="reportData.aiMemoKeywords = this.value">${escapeHtml(reportData.aiMemoKeywords)}</textarea>
         <div class="ai-assist-actions">
-          <button class="btn-ai" style="padding:7px 16px; border:none; border-radius:4px; font-size:13px; font-weight:bold; cursor:pointer;" onclick="generateAIFindings()">✨ 文章を生成・反映</button>
+          <span style="font-size:11.5px; color:#4c1d95;">※メモの内容をそのままAIが読み取り、否定表現や調査手順も正確に文章化します</span>
+          <button class="btn-ai" style="padding:8px 16px; border:none; border-radius:4px; font-size:13px; font-weight:bold; cursor:pointer;" onclick="generateAIFindings()">✨ AIで文章を生成・反映</button>
         </div>
       </div>
       <div class="a4-page">
@@ -1539,7 +1574,7 @@
 
           <div class="result-block">
             <div class="result-label">【調査結果】</div>
-            <textarea class="result-textarea" rows="4" placeholder="上の①・②を入力して「✨ 文章を生成・反映」を押すと自動作成されます" oninput="reportData.resultSummary = this.value">${escapeHtml(reportData.resultSummary)}</textarea>
+            <textarea class="result-textarea" rows="4" placeholder="「✨ AIで文章を生成・反映」を押すと自動作成されます" oninput="reportData.resultSummary = this.value">${escapeHtml(reportData.resultSummary)}</textarea>
           </div>
 
           <div class="result-block">
@@ -1893,7 +1928,7 @@
         selector.appendChild(opt);
       });
     } catch (e) {
-      setStatus("クラウド接続完了（P4で複数行・自由改行して作成できます）");
+      setStatus("クラウド接続完了（P4の自由メモからGemini AIで自動作成できます）");
     }
   }
 
@@ -2086,7 +2121,7 @@
   window.addEventListener("DOMContentLoaded", async () => {
     renderAll();
     await refreshCaseList();
-    setStatus("✅ クラウド接続完了！P4で複数行・自由改行して作成できます");
+    setStatus("✅ クラウド接続完了！P4の自由メモからGemini AIで報告書を自動作成できます");
   });
 </script>
 </body>
