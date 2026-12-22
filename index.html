@@ -823,6 +823,7 @@
     <select id="caseSelector" onchange="loadSelectedCase()">
       <option value="">＋ 新規報告書を作成</option>
     </select>
+    <button class="btn-save" style="background:#334155;" onclick="openCaseListModal()">📁 案件一覧・検索</button>
     <button class="btn-save" onclick="saveCurrentCase()">☁️ クラウド保存・共有</button>
     <button class="btn-ai" onclick="generateAIFindings()">✨ AI所見・見解を自動作成</button>
     <button class="btn-add-page" onclick="addPhotoPage()">＋ 写真ページ追加</button>
@@ -834,7 +835,31 @@
   </div>
 </div>
 <div class="status-bar" id="statusBar">クラウド接続中... P4の自由メモから本物のGemini AIが報告書を自動作成します</div>
-
+<!-- 案件一覧・検索モーダル -->
+<div id="caseListModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+  <div style="background:#fff; width:100%; max-width:720px; max-height:85vh; border-radius:10px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 25px -5px rgba(0,0,0,0.2);">
+    <div style="padding:14px 18px; background:#1e293b; color:#fff; display:flex; align-items:center; justify-content:space-between;">
+      <strong style="font-size:15px;">📁 保存済み案件の一覧・検索</strong>
+      <button onclick="closeCaseListModal()" style="background:transparent; border:none; color:#fff; font-size:20px; cursor:pointer;">✕</button>
+    </div>
+    <div style="padding:12px 18px; border-bottom:1px solid #e2e8f0; background:#f8fafc;">
+      <input id="caseSearchInput" type="text" placeholder="物件名・お客様名・日付で検索..." oninput="renderCaseListTable()"
+        style="width:100%; padding:10px 12px; font-size:14px; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box;">
+    </div>
+    <div style="overflow-y:auto; flex:1; padding:0;">
+      <table style="width:100%; border-collapse:collapse; font-size:13px;">
+        <thead style="position:sticky; top:0; background:#f1f5f9; text-align:left;">
+          <tr>
+            <th style="padding:10px 14px; border-bottom:1px solid #cbd5e1;">名前（お客様名・物件名）</th>
+            <th style="padding:10px 14px; border-bottom:1px solid #cbd5e1; width:130px;">更新日</th>
+            <th style="padding:10px 14px; border-bottom:1px solid #cbd5e1; width:80px; text-align:center;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="caseListTbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
 <!-- 報告書全体 -->
 <div class="pages-wrapper" id="report-document"></div>
 
@@ -1945,15 +1970,67 @@ ${memo}
       setStatus("❌ 保存エラー: " + err.message, true);
     }
   };
+let cachedCaseList = [];
 
+window.openCaseListModal = async () => {
+  const modal = document.getElementById("caseListModal");
+  if (!modal) return;
+  modal.style.display = "flex";
+  if (cachedCaseList.length === 0) {
+    await refreshCaseList(currentCaseId);
+  }
+  renderCaseListTable();
+  const inp = document.getElementById("caseSearchInput");
+  if (inp) { inp.value = ""; inp.focus(); }
+};
+
+window.closeCaseListModal = () => {
+  const modal = document.getElementById("caseListModal");
+  if (modal) modal.style.display = "none";
+};
+
+window.renderCaseListTable = () => {
+  const tbody = document.getElementById("caseListTbody");
+  const inp = document.getElementById("caseSearchInput");
+  if (!tbody) return;
+  const kw = (inp ? inp.value : "").trim().toLowerCase();
+  const filtered = cachedCaseList.filter(d => {
+    const text = `${d.clientName || ""} ${d.rightHeaderNote || ""} ${d.updatedAt || ""}`.toLowerCase();
+    return !kw || text.includes(kw);
+  });
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="3" style="padding:18px; text-align:center; color:#64748b;">該当する案件が見つかりません</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filtered.map(d => {
+    const dateStr = d.updatedAt ? d.updatedAt.slice(0, 10) : "";
+    const title = `${d.clientName || ""}${d.rightHeaderNote ? " (" + d.rightHeaderNote + ")" : ""}` || "名称未設定";
+    return `<tr style="border-bottom:1px solid #e2e8f0; cursor:pointer;" onclick="selectCaseFromModal('${d.caseId}')" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#fff'">
+      <td style="padding:10px 14px; font-weight:500;">${escapeHtml(title)}</td>
+      <td style="padding:10px 14px; color:#475569;">${dateStr}</td>
+      <td style="padding:10px 14px; text-align:center;"><button style="padding:4px 10px; background:#2563eb; color:#fff; border:none; border-radius:4px; cursor:pointer; font-size:12px;">開く</button></td>
+    </tr>`;
+  }).join("");
+};
+
+window.selectCaseFromModal = (id) => {
+  const selector = document.getElementById("caseSelector");
+  if (selector) {
+    selector.value = id;
+    selector.dispatchEvent(new Event("change"));
+  }
+  closeCaseListModal();
+};
   async function refreshCaseList(selectId = "") {
     try {
       const q = query(collection(db, "reports"), orderBy("updatedAt", "desc"));
       const snap = await getDocs(q);
       const selector = document.getElementById("caseSelector");
       selector.innerHTML = `<option value="">＋ 新規報告書を作成</option>`;
+      cachedCaseList = [];
       snap.forEach((docSnap) => {
         const d = docSnap.data();
+        cachedCaseList.push(d)
         const opt = document.createElement("option");
         opt.value = d.caseId;
         const dateStr = d.updatedAt ? d.updatedAt.slice(0, 10) : "";
