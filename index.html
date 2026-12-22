@@ -1068,18 +1068,22 @@
           const cy = (sh.cy / 100) * 297;
           elems += `<path d="M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" marker-end="url(#${markerId})" />`;
         }
-      } else if (sh.type === "ellipse") {
+     } else if (sh.type === "ellipse") {
         const cx = ((sh.x + sh.w / 2) / 100) * 210;
         const cy = ((sh.y + sh.h / 2) / 100) * 297;
         const rx = (sh.w / 200) * 210;
         const ry = (sh.h / 200) * 297;
-        elems += `<ellipse cx="${cx}" cy="${cy}" rx="${Math.max(1, rx)}" ry="${Math.max(1, ry)}" fill="none" stroke="${color}" stroke-width="${sw}" />`;
+        const rot = sh.rotation || 0;
+        elems += `<ellipse cx="${cx}" cy="${cy}" rx="${Math.max(1, rx)}" ry="${Math.max(1, ry)}" transform="rotate(${rot} ${cx} ${cy})" fill="none" stroke="${color}" stroke-width="${sw}" />`;
       } else if (sh.type === "rect") {
         const x = (sh.x / 100) * 210;
         const y = (sh.y / 100) * 297;
         const w = (sh.w / 100) * 210;
         const h = (sh.h / 100) * 297;
-        elems += `<rect x="${x}" y="${y}" width="${Math.max(1, w)}" height="${Math.max(1, h)}" fill="none" stroke="${color}" stroke-width="${sw}" />`;
+        const cx = x + w / 2;
+        const cy = y + h / 2;
+        const rot = sh.rotation || 0;
+        elems += `<rect x="${x}" y="${y}" width="${Math.max(1, w)}" height="${Math.max(1, h)}" transform="rotate(${rot} ${cx} ${cy})" fill="none" stroke="${color}" stroke-width="${sw}" />`;
       }
     });
 
@@ -1202,6 +1206,11 @@
       } else if (role === "move") {
         sh.x = Math.max(0, Math.min(95, orig.x + dxPct));
         sh.y = Math.max(0, Math.min(95, orig.y + dyPct));
+        } else if (role === "rotate") {
+        const cxPct = orig.x + orig.w / 2;
+        const cyPct = orig.y + orig.h / 2;
+        const angle = Math.atan2(curYPct - cyPct, curXPct - cxPct) * (180 / Math.PI) + 90;
+        sh.rotation = Math.round(angle);
       }
 
       const svgWrap = document.getElementById(`page-svg-wrap-${pIdx}`);
@@ -1693,6 +1702,9 @@ ${memo}
               <div class="shape-handle resize" style="left:${sh.x + sh.w}%; top:${sh.y + sh.h}%; ${borderStyle}" title="大きさ変更"
                    onmousedown="startHandleDrag(event, ${pIdx}, '${sh.id}', 'resize')"
                    ontouchstart="startHandleDrag(event, ${pIdx}, '${sh.id}', 'resize')"></div>
+                   <div class="shape-handle rotate" style="left:${sh.x + sh.w / 2}%; top:${Math.max(1, sh.y - 4)}%; background:#a855f7; border-color:#ffffff; ${borderStyle}" title="ドラッグして回転"
+              onmousedown="startHandleDrag(event, ${pIdx}, '${sh.id}', 'rotate')"
+              ontouchstart="startHandleDrag(event, ${pIdx}, '${sh.id}', 'rotate')"></div>
             `;
           }
         });
