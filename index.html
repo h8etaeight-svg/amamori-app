@@ -1897,8 +1897,12 @@ ${memo}
 
   // クラウド保存・共有
   window.saveCurrentCase = async () => {
-    const client = reportData.clientName.trim();
-    const note = reportData.rightHeaderNote.trim();
+    const clientEl = document.querySelector(".cover-client-input");
+    const noteEl = document.querySelector(".cover-right-input");
+    const client = (clientEl ? clientEl.value : reportData.clientName).trim();
+    const note = (noteEl ? noteEl.value : reportData.rightHeaderNote).trim();
+    reportData.clientName = client;
+    reportData.rightHeaderNote = note;
     if (!client && !note) {
       alert("表紙の一番上（お客様名）または物件名・現場名を入力してから保存してください。");
       return;
