@@ -824,6 +824,9 @@
       <option value="">＋ 新規報告書を作成</option>
     </select>
     <button class="btn-save" style="background:#334155;" onclick="openCaseListModal()">📁 案件一覧・検索</button>
+    <button class="btn-save" style="background:#0f766e;" onclick="exportCaseJson()">💾 ファイル保存</button>
+      <button class="btn-save" style="background:#475569;" onclick="document.getElementById('jsonImportInput').click()">📂 ファイル読込</button>
+      <input type="file" id="jsonImportInput" accept=".json,application/json" style="display:none" onchange="importCaseJson(event)">
     <button class="btn-save" onclick="saveCurrentCase()">☁️ クラウド保存・共有</button>
     <button class="btn-ai" onclick="generateAIFindings()">✨ AI所見・見解を自動作成</button>
     <button class="btn-add-page" onclick="addPhotoPage()">＋ 写真ページ追加</button>
@@ -2020,6 +2023,56 @@ window.selectCaseFromModal = (id) => {
     selector.dispatchEvent(new Event("change"));
   }
   closeCaseListModal();
+};
+  window.exportCaseJson = () => {
+  const clientEl = document.querySelector(".cover-client-input");
+  const noteEl = document.querySelector(".cover-right-input");
+  if (clientEl) reportData.clientName = clientEl.value.trim();
+  if (noteEl) reportData.rightHeaderNote = noteEl.value.trim();
+
+  const payload = {
+    caseId: currentCaseId || "",
+    reportData,
+    exportedAt: new Date().toISOString()
+  };
+
+  const json = JSON.stringify(payload, null, 2);
+  const blob = new Blob([json], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+
+  const safeName = `${reportData.clientName || "報告書"}_${reportData.rightHeaderNote || new Date().toISOString().slice(0, 10)}`
+    .replace(/[\\/:*?"<>|]/g, "_");
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${safeName}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  setStatus(`💾 ファイル保存しました（${safeName}.json）`);
+};
+
+window.importCaseJson = (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      const data = parsed.reportData || parsed;
+      if (!data || typeof data !== "object") {
+        alert("有効な報告書ファイルではありません。");
+        return;
+      }
+      reportData = data;
+      currentCaseId = parsed.caseId || "";
+      activeDrawPageIdx = -1;
+      renderAll();
+      setStatus(`📂 ファイルから読み込みました（${file.name}）`);
+    } catch (err) {
+      alert("ファイルの読み込みに失敗しました: " + err.message);
+    }
+    event.target.value = "";
+  };
+  reader.readAsText(file);
 };
   async function refreshCaseList(selectId = "") {
     try {
