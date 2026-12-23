@@ -1751,6 +1751,7 @@ ${memo}
             </label>
             <button class="btn-bulk" onclick="triggerBulkUpload(${pIdx})">📷 1〜6枚一括投入</button>
             <button class="btn-del-page" onclick="deletePhotoPage(${pIdx})">🗑️ 削除</button>
+            <button class="btn-add-page" style="padding:4px 10px; font-size:12px;" onclick="insertPhotoPageAfter(${pIdx})">＋ この後に追加</button>
           </div>
         </div>
         ${isDrawMode ? `
@@ -1835,7 +1836,13 @@ ${memo}
     renderAll();
     setStatus("新しい写真ページを末尾に追加しました");
   };
-
+window.insertPhotoPageAfter = (pIdx) => {
+  const newPage = createEmptyPhotoPage("検証箇所", "散水調査および発光液投入による各検証箇所の記録写真です。", "検証箇所");
+  reportData.photoPages.splice(pIdx + 1, 0, newPage);
+  activeDrawPageIdx = -1;
+  renderAll();
+  setStatus(`新しい写真ページを ${pIdx + 2} 枚目に追加しました`);
+};
   window.deletePhotoPage = (pIdx) => {
     const title = reportData.photoPages[pIdx].title || "この写真ページ";
     if (!confirm(`「${title}」のページを削除しますか？`)) return;
