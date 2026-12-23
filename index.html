@@ -825,7 +825,6 @@
     </select>
     <button class="btn-save" style="background:#334155;" onclick="openCaseListModal()">📁 案件一覧・検索</button>
     <button class="btn-save" style="background:#0f766e;" onclick="exportCaseJson()">💾 ファイル保存</button>
-    <button class="btn-save" style="background:#2563eb;" onclick="exportCaseWord()">📝 Word保存</button>
       <button class="btn-save" style="background:#475569;" onclick="document.getElementById('jsonImportInput').click()">📂 ファイル読込</button>
       <input type="file" id="jsonImportInput" accept=".json,application/json" style="display:none" onchange="importCaseJson(event)">
     <button class="btn-save" onclick="saveCurrentCase()">☁️ クラウド保存・共有</button>
@@ -2075,69 +2074,7 @@ window.importCaseJson = (event) => {
   };
   reader.readAsText(file);
 };
-  window.exportCaseWord = () => {
-  const clientEl = document.querySelector(".cover-client-input");
-  const noteEl = document.querySelector(".cover-right-input");
-  if (clientEl) reportData.clientName = clientEl.value.trim();
-  if (noteEl) reportData.rightHeaderNote = noteEl.value.trim();
 
-  const src = document.getElementById("report-document");
-  if (!src) {
-    alert("報告書の内容が見つかりませんでした。");
-    return;
-  }
-
-  // 入力欄の文字をそのまま表示させるために複製して変換
-  const clone = src.cloneNode(true);
-  const origInputs = src.querySelectorAll("input, textarea");
-  const cloneInputs = clone.querySelectorAll("input, textarea");
-  origInputs.forEach((el, i) => {
-    const cEl = cloneInputs[i];
-    if (!cEl) return;
-    if (el.type === "file" || el.type === "button" || el.type === "hidden") {
-      cEl.remove();
-      return;
-    }
-    const span = document.createElement(el.tagName === "TEXTAREA" ? "div" : "span");
-    span.textContent = el.value || "";
-    span.style.whiteSpace = "pre-wrap";
-    cEl.replaceWith(span);
-  });
-
-  // 編集用の不要なボタン類を非表示にする
-  clone.querySelectorAll("button, .no-print, .draw-toolbar, .shape-handle").forEach(el => el.remove());
-
-  const html = `
-<html xmlns:o="urn:schemas-microsoft-com:office:office"
-      xmlns:w="urn:schemas-microsoft-com:office:word"
-      xmlns="http://www.w3.org/TR/REC-html40">
-<head>
-  <meta charset="utf-8">
-  <title>${reportData.clientName || "報告書"}</title>
-  <style>
-    body { font-family: "Meiryo", "Yu Gothic", sans-serif; color: #1e293b; }
-    img { max-width: 100%; height: auto; }
-    table { border-collapse: collapse; width: 100%; }
-  </style>
-</head>
-<body>
-  ${clone.innerHTML}
-</body>
-</html>`;
-
-  const blob = new Blob(["\ufeff", html], { type: "application/msword" });
-  const url = URL.createObjectURL(blob);
-  const safeName = `${reportData.clientName || "報告書"}_${reportData.rightHeaderNote || new Date().toISOString().slice(0, 10)}`
-    .replace(/[\\/:*?"<>|]/g, "_");
-
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${safeName}.doc`;
-  a.click();
-  URL.revokeObjectURL(url);
-    if (typeof saveCurrentCase === "function") saveCurrentCase();
-  setStatus(`📝 Wordファイルを保存しました（${safeName}.doc）`);
-};
   async function refreshCaseList(selectId = "") {
     try {
       const q = query(collection(db, "reports"), orderBy("updatedAt", "desc"));
